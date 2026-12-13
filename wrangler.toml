@@ -1,0 +1,15 @@
+name = "ai-ready-check"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = true }]
+
+# Optional: store checks + feedback. Create with:
+#   npx wrangler kv namespace create DATA
+# then paste the id below and uncomment.
+# [[kv_namespaces]]
+# binding = "DATA"
+# id = "PASTE_ID_HERE"
+
+[observability]
+enabled = true

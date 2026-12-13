@@ -1,0 +1,258 @@
+// Pure analysis logic — no network, no Workers APIs, so it runs in Node tests too.
+
+export const AI_BOTS = [
+  'GPTBot', 'OAI-SearchBot', 'ChatGPT-User',
+  'ClaudeBot', 'Claude-SearchBot', 'Claude-User',
+  'PerplexityBot', 'Google-Extended', 'Applebot-Extended',
+];
+
+const BUSINESS_TYPES = [
+  'LocalBusiness', 'Restaurant', 'FoodEstablishment', 'CafeOrCoffeeShop', 'Bakery',
+  'FastFoodRestaurant', 'Store', 'GroceryStore', 'ClothingStore', 'ConvenienceStore',
+  'ElectronicsStore', 'FurnitureStore', 'HardwareStore', 'JewelryStore', 'AutoRepair',
+  'BeautySalon', 'HairSalon', 'AutomotiveBusiness', 'HealthAndBeautyBusiness',
+  'ProfessionalService', 'HomeAndConstructionBusiness', 'Organization', 'OnlineStore',
+];
+
+// ---------- robots.txt ----------
+export function parseRobots(txt = '') {
+  const groups = [];
+  const sitemaps = [];
+  let cur = null;
+  let lastWasAgent = false;
+  for (let raw of txt.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    if (!line) continue;
+    const m = line.match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    const val = m[2].trim();
+    if (key === 'user-agent') {
+      if (!cur || !lastWasAgent) { cur = { agents: [], rules: [] }; groups.push(cur); }
+      cur.agents.push(val.toLowerCase());
+      lastWasAgent = true;
+    } else {
+      lastWasAgent = false;
+      if (key === 'sitemap') sitemaps.push(val);
+      else if (cur && (key === 'allow' || key === 'disallow')) cur.rules.push({ type: key, path: val });
+    }
+  }
+  return { groups, sitemaps };
+}
+
+export function botBlocked(groups, bot) {
+  const b = bot.toLowerCase();
+  let matched = groups.filter(g => g.agents.includes(b));
+  if (!matched.length) matched = groups.filter(g => g.agents.includes('*'));
+  const rules = matched.flatMap(g => g.rules);
+  const blocksRoot = rules.some(r => r.type === 'disallow' && (r.path === '/' || r.path === '/*'));
+  const allowsRoot = rules.some(r => r.type === 'allow' && (r.path === '/' || r.path === '/*' || r.path === ''));
+  return blocksRoot && !allowsRoot;
+}
+
+// ---------- HTML helpers ----------
+function decodeEntities(s) {
+  return s
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n));
+}
+
+function parseAttrs(tag) {
+  const attrs = {};
+  const re = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+  let m;
+  const inner = tag.replace(/^<\s*[a-zA-Z]+/, '').replace(/\/?>$/, '');
+  while ((m = re.exec(inner))) attrs[m[1].toLowerCase()] = decodeEntities(m[2] ?? m[3] ?? m[4] ?? '');
+  return attrs;
+}
+
+export function extractMeta(html) {
+  const meta = {};
+  for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
+    const a = parseAttrs(tag);
+    const k = (a.property || a.name || '').toLowerCase();
+    if (k && a.content != null && !(k in meta)) meta[k] = a.content.trim();
+  }
+  const t = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const htmlTag = html.match(/<html\b[^>]*>/i);
+  const canon = (html.match(/<link\b[^>]*rel=["']?canonical["']?[^>]*>/i) || [])[0];
+  return {
+    title: t ? decodeEntities(t[1]).replace(/\s+/g, ' ').trim() : '',
+    description: meta['description'] || '',
+    og: Object.fromEntries(Object.entries(meta).filter(([k]) => k.startsWith('og:'))),
+    lang: htmlTag ? parseAttrs(htmlTag[0]).lang || '' : '',
+    canonical: canon ? parseAttrs(canon).href || '' : '',
+  };
+}
+
+export function extractText(html) {
+  return decodeEntities(
+    html
+      .replace(/<(script|style|noscript|svg|template|head)\b[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr|section|article)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+  ).replace(/[ \t\f\v]+/g, ' ').replace(/\n\s*/g, '\n').trim();
+}
+
+// ---------- schema.org ----------
+export function extractJsonLd(html) {
+  const nodes = [];
+  const errors = [];
+  const re = /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (v && typeof v === 'object') {
+      if (v['@type']) nodes.push(v);
+      for (const [k, child] of Object.entries(v)) if (k !== '@context') walk(child);
+    }
+  };
+  while ((m = re.exec(html))) {
+    try { walk(JSON.parse(m[1].trim())); }
+    catch { errors.push('A JSON-LD block has invalid JSON'); }
+  }
+  const microdata = [...html.matchAll(/itemtype=["']https?:\/\/schema\.org\/([A-Za-z]+)/gi)].map(x => x[1]);
+  return { nodes, errors, microdata };
+}
+
+const typesOf = (n) => [].concat(n['@type'] || []).map(String);
+const hasType = (nodes, list) => nodes.some(n => typesOf(n).some(t => list.includes(t)));
+
+// ---------- text signals ----------
+const PRICE_RE = /(?:\$|USD\s?)\s?\d{1,5}(?:[.,]\d{2})?/g;
+const TIME_RE = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)/i;
+const DAY_RE = /\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(day|sday|nesday|rsday|urday)?\b/i;
+const PHONE_RE = /\(?\b\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/;
+const ADDRESS_RE = /\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s){0,5}(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Ct|Court|Pkwy|Parkway|Hwy|Highway|Pl|Place|Plaza)\b\.?/i;
+
+export function detectSignals(html, text) {
+  const prices = text.match(PRICE_RE) || [];
+  const telLink = html.match(/href=["']tel:([^"']+)["']/i);
+  const phone = telLink ? telLink[1] : (text.match(PHONE_RE) || [''])[0];
+  const address = (text.match(ADDRESS_RE) || [''])[0];
+  const hasHours = DAY_RE.test(text) && TIME_RE.test(text) || /open\s*24\s*hours/i.test(text);
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const lower = text.toLowerCase();
+  let kind = 'business';
+  if (/\b(menu|restaurant|kabob|kebab|dine[- ]in|takeout|take-out|catering|cuisine|appetizer|entree)\b/.test(lower)) kind = 'restaurant';
+  else if (/\b(add to cart|shop now|in stock|our products|buy now|store)\b/.test(lower)) kind = 'store';
+  return { prices: prices.slice(0, 10), phone: phone.trim(), address: address.trim(), hasHours, words, kind };
+}
+
+// ---------- main ----------
+/**
+ * @param {object} input
+ * @param {string} input.url        final URL of the page
+ * @param {number} input.status     HTTP status of the page (0 = unreachable)
+ * @param {string} input.html
+ * @param {string|null} input.robots     robots.txt body or null
+ * @param {string|null} input.llms       llms.txt body or null
+ * @param {boolean} input.sitemap        sitemap.xml reachable
+ * @param {string} [input.kindHint]      'restaurant' | 'store' | 'auto'
+ */
+export function analyze(input) {
+  const { url, status, html = '', robots, llms, sitemap, kindHint } = input;
+  const checks = [];
+  const add = (id, label, weight, score, detail, why) =>
+    checks.push({ id, label, weight, earned: Math.round(weight * score), status: score >= 1 ? 'pass' : score > 0 ? 'warn' : 'fail', detail, why });
+
+  if (!status || status >= 400 || !html) {
+    add('reachable', 'Site loads', 100, 0,
+      status ? `The page answered with HTTP ${status}.` : 'The page could not be loaded.',
+      'If a page does not load, no AI agent can read anything on it.');
+    return finish(url, checks, { kind: 'business', meta: {}, signals: {}, schema: { nodes: [] } });
+  }
+
+  const meta = extractMeta(html);
+  const text = extractText(html);
+  const signals = detectSignals(html, text);
+  const schema = extractJsonLd(html);
+  const nodes = schema.nodes;
+  const kind = kindHint && kindHint !== 'auto' ? kindHint :
+    hasType(nodes, ['Restaurant', 'FoodEstablishment', 'CafeOrCoffeeShop', 'Bakery', 'FastFoodRestaurant']) ? 'restaurant' :
+    hasType(nodes, ['Store', 'GroceryStore', 'OnlineStore', 'Product']) ? 'store' : signals.kind;
+
+  add('reachable', 'Site loads over HTTPS', 10, url.startsWith('https://') ? 1 : 0.5,
+    url.startsWith('https://') ? 'The page loads and uses HTTPS.' : 'The page loads, but not over HTTPS.',
+    'Agents skip or distrust sites that fail to load or are not secure.');
+
+  // robots
+  const { groups, sitemaps } = parseRobots(robots || '');
+  const blocked = AI_BOTS.filter(b => botBlocked(groups, b));
+  add('ai_bots', 'AI agents are allowed in', 10, blocked.length === 0 ? 1 : blocked.length < AI_BOTS.length ? 0.5 : 0,
+    blocked.length ? `robots.txt blocks: ${blocked.join(', ')}.` : robots ? 'robots.txt lets AI agents read the site.' : 'No robots.txt — agents are allowed by default.',
+    'robots.txt tells bots like ChatGPT, Claude and Perplexity whether they may read your site.');
+
+  // readable without JS
+  const words = signals.words;
+  add('readable', 'Content readable without JavaScript', 12, words >= 100 ? 1 : words >= 30 ? 0.5 : 0,
+    `About ${words} words of text are in the page HTML.` + (words < 30 ? ' The site likely builds its content with JavaScript, which many agents do not run.' : ''),
+    'Many AI agents read only the raw HTML. If your menu or products appear only after JavaScript runs, they see an empty page.');
+
+  // schema business
+  const bizNode = nodes.find(n => typesOf(n).some(t => BUSINESS_TYPES.includes(t)));
+  add('schema_business', 'Business described with schema.org', 15,
+    bizNode ? 1 : schema.microdata.length ? 0.5 : 0,
+    bizNode ? `Found ${typesOf(bizNode).join('/')} data.` :
+      schema.microdata.length ? `Only microdata found (${schema.microdata.join(', ')}). JSON-LD is preferred.` :
+        'No schema.org business data found.' + (schema.errors.length ? ' ' + schema.errors[0] + '.' : ''),
+    'schema.org JSON-LD is the standard "label" that tells machines exactly what your business is, where it is, and what it sells.');
+
+  // hours
+  const hoursInSchema = nodes.some(n => n.openingHours || n.openingHoursSpecification);
+  add('hours', 'Opening hours are machine-readable', 10, hoursInSchema ? 1 : signals.hasHours ? 0.5 : 0,
+    hoursInSchema ? 'Opening hours are in structured data.' : signals.hasHours ? 'Hours appear as text, but not in structured data.' : 'No opening hours found.',
+    'When someone asks an AI "is it open now?", the agent needs hours it can parse.');
+
+  // contact
+  const sAddr = nodes.some(n => n.address);
+  const sTel = nodes.some(n => n.telephone);
+  const contactScore = (sAddr && sTel) ? 1 : (sAddr || sTel || signals.phone || signals.address) ? 0.5 : 0;
+  add('contact', 'Address and phone are machine-readable', 8, contactScore,
+    sAddr && sTel ? 'Address and phone are in structured data.' :
+      [signals.phone && `phone ${signals.phone}`, signals.address && `address "${signals.address}"`].filter(Boolean).join(' and ')
+        ? `Found ${[signals.phone && `phone ${signals.phone}`, signals.address && `address "${signals.address}"`].filter(Boolean).join(' and ')} in text, but not fully in structured data.`
+        : 'No address or phone number found.',
+    'Agents booking, ordering or giving directions need your exact address and phone.');
+
+  // prices / products / menu
+  const offerNode = nodes.some(n => typesOf(n).some(t => ['Offer', 'AggregateOffer', 'Product', 'Menu', 'MenuItem', 'MenuSection'].includes(t)) || n.offers || n.hasMenu || n.menu);
+  const priceInSchema = nodes.some(n => n.price != null || n.lowPrice != null || n.priceRange);
+  const pScore = offerNode && priceInSchema ? 1 : (offerNode || signals.prices.length) ? 0.5 : 0;
+  add('prices', kind === 'restaurant' ? 'Menu and prices are readable' : 'Products and prices are readable', 12, pScore,
+    pScore === 1 ? 'Products/menu with prices are in structured data.' :
+      signals.prices.length ? `Prices appear in text (${signals.prices.slice(0, 3).join(', ')}), but not in structured data.` :
+        offerNode ? 'Products/menu found in structured data, but no prices.' : 'No prices found in the page HTML.',
+    'Shopping agents compare prices. If they cannot find yours, they recommend a competitor.');
+
+  add('llms_txt', 'llms.txt file', 8, llms ? 1 : 0,
+    llms ? `llms.txt found (${llms.length} characters).` : 'No /llms.txt file.',
+    'llms.txt is a short plain-text summary of your business written for AI models — a new, growing standard.');
+
+  const hasSitemap = sitemap || sitemaps.length > 0;
+  add('sitemap', 'Sitemap', 5, hasSitemap ? 1 : 0,
+    hasSitemap ? 'A sitemap was found.' : 'No sitemap.xml found.',
+    'A sitemap lists every page so agents do not miss your menu or product pages.');
+
+  const metaScore = (meta.title ? 0.5 : 0) + (meta.description ? 0.5 : 0);
+  add('meta', 'Title and description', 5, metaScore,
+    `Title: ${meta.title ? `"${meta.title.slice(0, 70)}"` : 'missing'}. Description: ${meta.description ? 'present' : 'missing'}.`,
+    'The title and description are the first summary any agent reads.');
+
+  const ogKeys = Object.keys(meta.og);
+  add('open_graph', 'Open Graph tags', 5, ogKeys.length >= 3 ? 1 : ogKeys.length ? 0.5 : 0,
+    ogKeys.length ? `Found ${ogKeys.join(', ')}.` : 'No Open Graph tags.',
+    'Open Graph tags give a clean name, image and summary when your link is shared or previewed.');
+
+  return finish(url, checks, { kind, meta, signals, schema: { nodes } });
+}
+
+function finish(url, checks, ctx) {
+  const total = checks.reduce((s, c) => s + c.weight, 0);
+  const earned = checks.reduce((s, c) => s + c.earned, 0);
+  const score = Math.round((earned / total) * 100);
+  const grade = score >= 85 ? 'Ready' : score >= 55 ? 'Partly ready' : 'Not ready';
+  return { url, score, grade, kind: ctx.kind, checks, context: ctx };
+}

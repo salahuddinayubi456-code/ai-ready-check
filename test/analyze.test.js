@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { analyze, parseRobots, botBlocked } from '../src/analyze.js';
+import { buildFixes } from '../src/fixes.js';
+import { normalizeTarget } from '../src/normalize.js';
+
+const fx = (n) => readFileSync(new URL('./fixtures/' + n, import.meta.url), 'utf8');
+const byId = (r, id) => r.checks.find(c => c.id === id);
+
+test('poor restaurant: low score, detects kind, prices/hours in text only', () => {
+  const r = analyze({ url: 'https://kabul.example/', status: 200, html: fx('poor-restaurant.html'), robots: null, llms: null, sitemap: false });
+  assert.equal(r.kind, 'restaurant');
+  assert.equal(r.grade, 'Not ready', 'score ' + r.score);
+  assert.equal(byId(r, 'schema_business').status, 'fail');
+  assert.equal(byId(r, 'hours').status, 'warn');
+  assert.equal(byId(r, 'prices').status, 'warn');
+  assert.equal(byId(r, 'contact').status, 'warn');
+  const fixes = buildFixes(r);
+  const ld = fixes.find(f => f.id === 'jsonld');
+  assert.ok(ld.code.includes('"@type": "Restaurant"'));
+  assert.ok(ld.code.includes('(510) 555-0142'));
+  assert.ok(ld.code.includes('39200 Fremont Blvd'));
+  assert.ok(ld.code.includes('Kabul Kabob House'));
+  // generated JSON-LD must be valid JSON
+  JSON.parse(ld.code.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, ''));
+  assert.ok(fixes.find(f => f.id === 'llms'));
+});
+
+test('good store: high score, few fixes', () => {
+  const r = analyze({ url: 'https://pamir.example/', status: 200, html: fx('good-store.html'), robots: 'User-agent: *\nAllow: /\nSitemap: https://pamir.example/sitemap.xml', llms: '# Pamir Market', sitemap: true });
+  assert.equal(r.kind, 'store');
+  assert.ok(r.score >= 90, 'score ' + r.score);
+  assert.equal(byId(r, 'prices').status, 'pass');
+  assert.equal(byId(r, 'hours').status, 'pass');
+  assert.equal(buildFixes(r).length, 0);
+});
+
+test('SPA shell: flagged as not readable', () => {
+  const r = analyze({ url: 'https://spa.example/', status: 200, html: fx('spa.html'), robots: null, llms: null, sitemap: false });
+  assert.equal(byId(r, 'readable').status, 'fail');
+  assert.ok(buildFixes(r).some(f => f.id === 'readable'));
+});
+
+test('unreachable site', () => {
+  const r = analyze({ url: 'https://down.example/', status: 0, html: '' });
+  assert.equal(r.score, 0);
+  assert.equal(buildFixes(r).length, 0);
+});
+
+test('robots: blocking GPTBot is detected, others allowed', () => {
+  const { groups } = parseRobots('User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /admin');
+  assert.equal(botBlocked(groups, 'GPTBot'), true);
+  assert.equal(botBlocked(groups, 'ClaudeBot'), false);
+  const all = parseRobots('User-agent: *\nDisallow: /').groups;
+  assert.equal(botBlocked(all, 'PerplexityBot'), true);
+});
+
+test('URL normalizing and private-address blocking', () => {
+  assert.equal(normalizeTarget('kabul.example').href, 'https://kabul.example/');
+  assert.throws(() => normalizeTarget('localhost:8787'));
+  assert.throws(() => normalizeTarget('http://192.168.1.1'));
+  assert.throws(() => normalizeTarget('http://169.254.169.254/latest'));
+  assert.throws(() => normalizeTarget(''));
+});

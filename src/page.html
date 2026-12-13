@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-Ready Check — can AI shopping agents read your website?</title>
+<meta name="description" content="Free check for shops and restaurants: can ChatGPT, Claude, Perplexity and Google's AI read your prices, hours and products? Get a score and copy-paste fixes.">
+<meta property="og:title" content="AI-Ready Check">
+<meta property="og:description" content="Can AI shopping agents read your website? Free score + copy-paste fixes.">
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"AI-Ready Check","applicationCategory":"BusinessApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Checks whether AI shopping agents can read a small business website and gives copy-paste fixes."}
+</script>
+<style>
+  :root {
+    --bg: #f7f5f0; --card: #ffffff; --ink: #1d2320; --muted: #5f6b66; --line: #e4e0d6;
+    --pass: #1f7a4d; --warn: #b7791f; --fail: #b83a2e; --accent: #0f5b4a; --code: #14201c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.02em; }
+  .lede { color: var(--muted); font-size: 18px; margin: 0 0 28px; max-width: 640px; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  input[type=text] { flex: 1 1 280px; font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+  select { font: inherit; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  button { font: inherit; font-weight: 600; padding: 12px 20px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .hint { color: var(--muted); font-size: 14px; margin: 10px 4px 0; }
+  .err { color: var(--fail); margin-top: 16px; }
+  #result { margin-top: 32px; display: none; }
+  .summary { display: flex; gap: 24px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .ring { --p: 0; --c: var(--fail); width: 120px; height: 120px; border-radius: 50%; flex: none;
+    background: conic-gradient(var(--c) calc(var(--p) * 1%), #ece8de 0); display: grid; place-items: center; }
+  .ring span { width: 94px; height: 94px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 34px; font-weight: 700; }
+  .grade { font-size: 22px; font-weight: 700; margin: 0; }
+  .site { color: var(--muted); word-break: break-all; margin: 4px 0 0; font-size: 14px; }
+  h2 { font-size: 20px; margin: 34px 0 12px; }
+  .check { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 700; }
+  .pass .dot { background: var(--pass); } .warn .dot { background: var(--warn); } .fail .dot { background: var(--fail); }
+  .check b { display: block; }
+  .check .d { color: var(--muted); font-size: 14px; }
+  .check details { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .pts { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .fix { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .fix h3 { margin: 0 0 4px; font-size: 17px; }
+  .fix p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  pre { background: var(--code); color: #d8efe6; padding: 14px; border-radius: 10px; overflow: auto; font-size: 13px; margin: 0; max-height: 380px; }
+  .copy { float: right; padding: 6px 12px; font-size: 13px; background: #e7f1ed; color: var(--accent); }
+  .fb { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .fb textarea, .fb input { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+  .fb .row { display: flex; gap: 8px; }
+  .fb .row button { background: #e7f1ed; color: var(--accent); }
+  .fb .row button.on { background: var(--accent); color: #fff; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 560px) { .summary { flex-direction: column; text-align: center; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Can AI shopping agents read your website?</h1>
+  <p class="lede">People now ask ChatGPT, Claude and Perplexity "where can I buy…" or "which restaurant is open now?" Enter your shop or restaurant website to see what those agents can find — and get the code to fix what they can't.</p>
+
+  <form id="f">
+    <input type="text" id="url" placeholder="yourshop.com" autocomplete="url" required aria-label="Website address">
+    <select id="kind" aria-label="Business type">
+      <option value="auto">Detect type</option>
+      <option value="restaurant">Restaurant</option>
+      <option value="store">Shop / store</option>
+    </select>
+    <button id="go">Check my site</button>
+  </form>
+  <p class="hint">Free. Checks prices, hours, products, schema.org data, llms.txt and AI-bot access. Takes about 10 seconds.</p>
+  <div class="err" id="err" role="alert"></div>
+
+  <section id="result" aria-live="polite">
+    <div class="summary">
+      <div class="ring" id="ring"><span id="score">0</span></div>
+      <div>
+        <p class="grade" id="grade"></p>
+        <p class="site" id="site"></p>
+        <p class="hint" id="summaryText" style="margin:8px 0 0"></p>
+      </div>
+    </div>
+
+    <h2>What AI agents see</h2>
+    <div id="checks"></div>
+
+    <h2 id="fixesTitle">Copy-paste fixes</h2>
+    <div id="fixes"></div>
+
+    <h2>Was this useful?</h2>
+    <div class="fb">
+      <div class="row">
+        <button type="button" data-h="true">👍 Yes</button>
+        <button type="button" data-h="false">👎 Not really</button>
+      </div>
+      <textarea id="fbMsg" rows="3" placeholder="What was confusing, or what should it check next?"></textarea>
+      <input id="fbContact" placeholder="Email or phone (optional — if you'd like help applying the fixes)">
+      <button type="button" id="fbSend">Send feedback</button>
+      <span class="hint" id="fbOk"></span>
+    </div>
+  </section>
+
+  <footer>AI-Ready Check · built for Merry Shipmas 2026 · <a href="/llms.txt">llms.txt</a></footer>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var last = null, helpful = null;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  $('f').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var u = $('url').value.trim();
+    if (!u) return;
+    $('err').textContent = '';
+    $('go').disabled = true; $('go').textContent = 'Checking…';
+    fetch('/api/check?url=' + encodeURIComponent(u) + '&kind=' + $('kind').value)
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.error) { $('err').textContent = data.error; return; }
+        render(data);
+        history.replaceState(null, '', '?url=' + encodeURIComponent(u));
+      })
+      .catch(function () { $('err').textContent = 'Something went wrong. Please try again.'; })
+      .finally(function () { $('go').disabled = false; $('go').textContent = 'Check my site'; });
+  });
+
+  function render(r) {
+    last = r;
+    $('result').style.display = 'block';
+    var color = r.score >= 85 ? 'var(--pass)' : r.score >= 55 ? 'var(--warn)' : 'var(--fail)';
+    $('ring').style.setProperty('--p', r.score);
+    $('ring').style.setProperty('--c', color);
+    $('score').textContent = r.score;
+    $('grade').textContent = r.grade + ' for AI agents';
+    $('site').textContent = r.url;
+    var fails = r.checks.filter(function (c) { return c.status !== 'pass'; }).length;
+    $('summaryText').textContent = fails === 0
+      ? 'Great — AI agents can read everything we checked.'
+      : fails + ' thing' + (fails > 1 ? 's' : '') + ' to fix. The code below is prefilled with what we found on your site.';
+
+    var box = $('checks'); box.innerHTML = '';
+    r.checks.forEach(function (c) {
+      var row = el('div', 'check ' + c.status);
+      row.appendChild(el('div', 'dot', c.status === 'pass' ? '✓' : c.status === 'warn' ? '!' : '✕'));
+      var mid = el('div');
+      mid.appendChild(el('b', null, c.label));
+      mid.appendChild(el('div', 'd', c.detail));
+      var det = el('details'); det.appendChild(el('summary', null, 'Why it matters'));
+      det.appendChild(el('div', null, c.why)); mid.appendChild(det);
+      row.appendChild(mid);
+      row.appendChild(el('div', 'pts', c.earned + ' / ' + c.weight));
+      box.appendChild(row);
+    });
+
+    var fx = $('fixes'); fx.innerHTML = '';
+    $('fixesTitle').style.display = r.fixes.length ? '' : 'none';
+    r.fixes.forEach(function (f) {
+      var card = el('div', 'fix');
+      var btn = el('button', 'copy', 'Copy'); btn.type = 'button';
+      btn.addEventListener('click', function () {
+        navigator.clipboard.writeText(f.code).then(function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); });
+      });
+      card.appendChild(btn);
+      card.appendChild(el('h3', null, f.title));
+      card.appendChild(el('p', null, f.where));
+      var pre = el('pre'); pre.appendChild(el('code', null, f.code)); card.appendChild(pre);
+      fx.appendChild(card);
+    });
+    $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  document.querySelectorAll('.fb .row button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      helpful = b.getAttribute('data-h') === 'true';
+      document.querySelectorAll('.fb .row button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    });
+  });
+  $('fbSend').addEventListener('click', function () {
+    fetch('/api/feedback', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ site: last && last.url, helpful: helpful, message: $('fbMsg').value, contact: $('fbContact').value })
+    }).then(function () { $('fbOk').textContent = ' Thank you!'; $('fbMsg').value = ''; });
+  });
+
+  var q = new URLSearchParams(location.search).get('url');
+  if (q) { $('url').value = q; $('f').requestSubmit(); }
+})();
+</script>
+</body>
+</html>
