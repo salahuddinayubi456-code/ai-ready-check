@@ -61,6 +61,19 @@
   .cta input { width: 100%; font: inherit; padding: 11px; border: 0; border-radius: 10px; margin-bottom: 8px; }
   .cta .btns { display: flex; gap: 8px; flex-wrap: wrap; }
   .cta button, .cta a.btn { background: #fff; color: var(--accent); text-decoration: none; display: inline-block; font-weight: 600; padding: 12px 18px; border-radius: 10px; }
+  .nosite-link { display: inline-block; margin: 6px 4px 0; color: var(--accent); font-weight: 600; background: none; padding: 0; text-decoration: underline; }
+  #nosite { display: none; margin-top: 28px; }
+  .ns-item { display: flex; gap: 12px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; }
+  .ns-item .q { flex: 1; }
+  .ns-item .q b { display: block; }
+  .ns-item .q span { color: var(--muted); font-size: 14px; }
+  .ns-item .yn { display: flex; gap: 6px; flex: none; }
+  .ns-item .yn button { padding: 8px 12px; font-size: 14px; background: #eee9dd; color: var(--ink); }
+  .ns-item .yn button.on-yes { background: var(--pass); color: #fff; }
+  .ns-item .yn button.on-no { background: var(--fail); color: #fff; }
+  .ns-tip { display: none; margin-top: 6px; font-size: 14px; color: var(--fail); }
+  .ns-tip a { color: var(--accent); }
+  #nsSummary { font-size: 18px; font-weight: 700; margin: 16px 0 0; }
   footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
   @media (max-width: 560px) { .summary { flex-direction: column; text-align: center; } }
 </style>
@@ -81,6 +94,7 @@
     <button id="go">Check my site</button>
   </form>
   <p class="hint">Free. Checks prices, hours, products, schema.org data, llms.txt and AI-bot access. Takes about 10 seconds.</p>
+  <button type="button" class="nosite-link" id="nositeBtn">No website? Check your business here →</button>
   <div class="err" id="err" role="alert"></div>
 
   <section id="result" aria-live="polite">
@@ -125,6 +139,23 @@
     </div>
   </section>
 
+  <section id="nosite" aria-live="polite">
+    <h2 style="margin-top:0">No website? Here is where AI agents look instead</h2>
+    <p class="hint" style="margin:0 0 14px">Without a website, ChatGPT, Claude and Google's AI only know what these listings say about you. Answer Yes or No for each.</p>
+    <div id="nsList"></div>
+    <p id="nsSummary"></p>
+
+    <div class="cta">
+      <h2>Get a simple website that AI can read</h2>
+      <p>Without a website, most AI agents will not recommend your business. Team Aina (تیم آینه) builds a simple website with your hours, prices and contact info — set up so AI agents can read it. English or Dari.</p>
+      <input id="nsName" placeholder="Your name and business">
+      <input id="nsCity" placeholder="City">
+      <input id="nsContact" placeholder="Phone or email">
+      <div class="btns"><button type="button" id="nsSend">Contact me</button></div>
+      <p id="nsOk" style="margin:10px 0 0"></p>
+    </div>
+  </section>
+
   <footer>AI-Ready Check · built for Merry Shipmas 2026 · <a href="/llms.txt">llms.txt</a></footer>
 </main>
 
@@ -144,7 +175,7 @@
     ev.preventDefault();
     var u = $('url').value.trim();
     if (!u) return;
-    $('err').textContent = '';
+    $('err').textContent = ''; $('nosite').style.display = 'none';
     $('go').disabled = true; $('go').textContent = 'Checking…';
     fetch('/api/check?url=' + encodeURIComponent(u) + '&kind=' + $('kind').value)
       .then(function (r) { return r.json(); })
@@ -236,8 +267,56 @@
     if (c.teamContactUrl) { $('ctaLink').href = c.teamContactUrl; $('ctaLink').style.display = 'inline-block'; }
   }).catch(function () {});
 
+  // ---- No-website path ----
+  var NS = [
+    { id: 'gbp', q: 'Your business is on Google Maps', d: 'A Google Business Profile — the most important listing for AI and Google search.', tip: 'Create or claim it free at <a href="https://business.google.com" target="_blank" rel="noopener">business.google.com</a>.' },
+    { id: 'gbpinfo', q: 'Hours, phone and address on Google are correct', d: 'Including holiday hours.', tip: 'Wrong hours send customers to a closed shop. Update them in your Google Business Profile.' },
+    { id: 'gbpmore', q: 'Google shows your photos and menu / products / services', d: 'With prices if you can.', tip: 'Add photos and your menu or services in Google Business Profile → Edit profile.' },
+    { id: 'yelp', q: 'Your business is on Yelp', d: 'Apple Maps and many AI tools use Yelp listings and reviews.', tip: 'Claim it free at <a href="https://biz.yelp.com" target="_blank" rel="noopener">biz.yelp.com</a>.' },
+    { id: 'apple', q: 'Your business is on Apple Maps', d: 'Used by Siri and iPhone users.', tip: 'Add it free at <a href="https://businessconnect.apple.com" target="_blank" rel="noopener">businessconnect.apple.com</a>.' },
+    { id: 'fb', q: 'You have a Facebook or Instagram page with hours and phone', d: 'Kept up to date.', tip: 'Make a free business page and put your hours, phone and address in the About section.' }
+  ];
+  var nsAns = {};
+  function nsRender() {
+    var list = $('nsList'); list.innerHTML = '';
+    NS.forEach(function (it) {
+      var row = el('div', 'ns-item');
+      var q = el('div', 'q'); q.appendChild(el('b', null, it.q)); q.appendChild(el('span', null, it.d));
+      var tip = el('div', 'ns-tip'); tip.innerHTML = it.tip; q.appendChild(tip);
+      if (nsAns[it.id] === false) tip.style.display = 'block';
+      var yn = el('div', 'yn');
+      [['Yes', true], ['No', false]].forEach(function (p) {
+        var b = el('button', nsAns[it.id] === p[1] ? (p[1] ? 'on-yes' : 'on-no') : '', p[0]); b.type = 'button';
+        b.addEventListener('click', function () { nsAns[it.id] = p[1]; nsRender(); });
+        yn.appendChild(b);
+      });
+      row.appendChild(q); row.appendChild(yn); list.appendChild(row);
+    });
+    var answered = Object.keys(nsAns).length, yes = NS.filter(function (it) { return nsAns[it.id] === true; }).length;
+    $('nsSummary').textContent = answered < NS.length ? '' :
+      yes + ' of ' + NS.length + ' done. ' + (yes === NS.length ? 'Good listings — a website is the next step to be recommended more.' : 'Fix the red items above — each one takes about 10 minutes and is free.');
+  }
+  $('nositeBtn').addEventListener('click', function () {
+    $('result').style.display = 'none'; $('err').textContent = '';
+    $('nosite').style.display = 'block'; nsRender();
+    $('nosite').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('nsSend').addEventListener('click', function () {
+    var c = $('nsContact').value.trim();
+    if (!c) { $('nsOk').textContent = 'Please add a phone number or email.'; return; }
+    var yes = NS.filter(function (it) { return nsAns[it.id] === true; }).map(function (it) { return it.id; });
+    fetch('/api/feedback', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'lead', site: 'NO WEBSITE', message: $('nsName').value + ' | city: ' + $('nsCity').value + ' | has: ' + (yes.join(', ') || 'none'), contact: c })
+    }).then(function (r) {
+      if (!r.ok) throw new Error();
+      $('nsOk').textContent = 'Thank you! Team Aina will contact you soon.'; $('nsContact').value = '';
+    }).catch(function () { $('nsOk').textContent = 'Sorry, that did not send. Please try again.'; });
+  });
+
   var q = new URLSearchParams(location.search).get('url');
   if (q) { $('url').value = q; $('f').requestSubmit(); }
+  else if (new URLSearchParams(location.search).has('nosite')) $('nositeBtn').click();
 })();
 </script>
 </body>
