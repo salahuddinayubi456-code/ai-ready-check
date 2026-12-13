@@ -226,7 +226,10 @@
     fetch('/api/feedback', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ kind: 'lead', site: last && last.url, message: $('leadName').value + ' (score ' + (last && last.score) + ')', contact: c })
-    }).then(function () { $('leadOk').textContent = 'Thank you! Team Aina will contact you soon.'; $('leadContact').value = ''; });
+    }).then(function (r) {
+      if (!r.ok) throw new Error();
+      $('leadOk').textContent = 'Thank you! Team Aina will contact you soon.'; $('leadContact').value = '';
+    }).catch(function () { $('leadOk').textContent = 'Sorry, that did not send. Please try again.'; });
   });
   fetch('/api/config').then(function (r) { return r.json(); }).then(function (c) {
     if (c.teamContactUrl) { $('ctaLink').href = c.teamContactUrl; $('ctaLink').style.display = 'inline-block'; }
