@@ -22,6 +22,11 @@ test('poor restaurant: low score, detects kind, prices/hours in text only', () =
   assert.ok(ld.code.includes('(510) 555-0142'));
   assert.ok(ld.code.includes('39200 Fremont Blvd'));
   assert.ok(ld.code.includes('Kabul Kabob House'));
+  // never invent facts
+  for (const bad of ['Afghan', 'Kabuli Palaw', '94538', '"addressLocality": "Fremont"', '510-000', '18.99']) {
+    assert.ok(!ld.code.includes(bad), 'invented data leaked: ' + bad);
+  }
+  assert.ok(ld.code.includes('REPLACE_ME'));
   // generated JSON-LD must be valid JSON
   JSON.parse(ld.code.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, ''));
   assert.ok(fixes.find(f => f.id === 'llms'));
@@ -42,10 +47,25 @@ test('SPA shell: flagged as not readable', () => {
   assert.ok(buildFixes(r).some(f => f.id === 'readable'));
 });
 
-test('unreachable site', () => {
+test('unreachable site: no score, clear message', () => {
   const r = analyze({ url: 'https://down.example/', status: 0, html: '' });
-  assert.equal(r.score, 0);
+  assert.equal(r.notFound, true);
+  assert.equal(r.score, null);
+  assert.match(r.error, /not found/i);
   assert.equal(buildFixes(r).length, 0);
+});
+
+test('chain restaurant with only image/website schema: no repeats, no Afghan defaults', () => {
+  const img = '{"@type":"ImageObject","url":"x.jpg"}';
+  const html = `<html><head><title>Chipotle Mexican Grill</title>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Chipotle"},${Array(9).fill(img).join(',')}]}</script>
+    </head><body>${'<span itemtype="https://schema.org/ImageObject"></span>'.repeat(9)}<p>Order burritos and bowls online. View our menu. ${'word '.repeat(120)}</p></body></html>`;
+  const r = analyze({ url: 'https://www.chipotle.com/', status: 200, html, robots: null, llms: null, sitemap: true });
+  const detail = r.checks.find(c => c.id === 'schema_business').detail;
+  assert.equal((detail.match(/ImageObject/g) || []).length, 1, detail);
+  const code = buildFixes(r).map(f => f.code).join('\n');
+  assert.ok(!/Afghan|Kabuli|Fremont|94538/.test(code), 'invented data leaked');
+  assert.ok(code.includes('Chipotle'));
 });
 
 test('robots: blocking GPTBot is detected, others allowed', () => {

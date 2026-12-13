@@ -114,7 +114,7 @@ export function extractJsonLd(html) {
     catch { errors.push('A JSON-LD block has invalid JSON'); }
   }
   const microdata = [...html.matchAll(/itemtype=["']https?:\/\/schema\.org\/([A-Za-z]+)/gi)].map(x => x[1]);
-  return { nodes, errors, microdata };
+  return { nodes, errors, microdata: [...new Set(microdata)] };
 }
 
 const typesOf = (n) => [].concat(n['@type'] || []).map(String);
@@ -159,10 +159,9 @@ export function analyze(input) {
     checks.push({ id, label, weight, earned: Math.round(weight * score), status: score >= 1 ? 'pass' : score > 0 ? 'warn' : 'fail', detail, why });
 
   if (!status || status >= 400 || !html) {
-    add('reachable', 'Site loads', 100, 0,
-      status ? `The page answered with HTTP ${status}.` : 'The page could not be loaded.',
-      'If a page does not load, no AI agent can read anything on it.');
-    return finish(url, checks, { kind: 'business', meta: {}, signals: {}, schema: { nodes: [] } });
+    return { url, notFound: true, score: null, grade: null, kind: 'business', checks: [],
+      error: status ? `The site answered with an error (HTTP ${status}). Check the address.` : 'Site not found. Check the address and try again.',
+      context: null };
   }
 
   const meta = extractMeta(html);
@@ -192,12 +191,15 @@ export function analyze(input) {
     'Many AI agents read only the raw HTML. If your menu or products appear only after JavaScript runs, they see an empty page.');
 
   // schema business
+  const allTypes = [...new Set(nodes.flatMap(typesOf))];
+  const bizMicro = schema.microdata.filter(t => BUSINESS_TYPES.includes(t));
   const bizNode = nodes.find(n => typesOf(n).some(t => BUSINESS_TYPES.includes(t)));
   add('schema_business', 'Business described with schema.org', 15,
-    bizNode ? 1 : schema.microdata.length ? 0.5 : 0,
-    bizNode ? `Found ${typesOf(bizNode).join('/')} data.` :
-      schema.microdata.length ? `Only microdata found (${schema.microdata.join(', ')}). JSON-LD is preferred.` :
-        'No schema.org business data found.' + (schema.errors.length ? ' ' + schema.errors[0] + '.' : ''),
+    bizNode ? 1 : bizMicro.length ? 0.5 : 0,
+    bizNode ? `Found ${[...new Set(typesOf(bizNode))].join('/')} data.` :
+      bizMicro.length ? `Only microdata found (${bizMicro.join(', ')}). JSON-LD is preferred.` :
+        ((allTypes.length || schema.microdata.length) ? `Found schema.org data (${[...new Set([...allTypes, ...schema.microdata])].slice(0, 6).join(', ')}), but nothing that says what kind of business this is.` : 'No schema.org business data found.') +
+        (schema.errors.length ? ' ' + schema.errors[0] + '.' : ''),
     'schema.org JSON-LD is the standard "label" that tells machines exactly what your business is, where it is, and what it sells.');
 
   // hours
@@ -246,7 +248,7 @@ export function analyze(input) {
     ogKeys.length ? `Found ${ogKeys.join(', ')}.` : 'No Open Graph tags.',
     'Open Graph tags give a clean name, image and summary when your link is shared or previewed.');
 
-  return finish(url, checks, { kind, meta, signals, schema: { nodes } });
+  return finish(url, checks, { kind, meta, signals, schema: { nodes }, biz: bizNode || null });
 }
 
 function finish(url, checks, ctx) {

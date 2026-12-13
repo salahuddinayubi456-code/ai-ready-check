@@ -35,6 +35,14 @@ const looksLikeHtml = (r) => /text\/html/i.test(r.type) || /^\s*<(!doctype|html)
 
 export async function runCheck(target, kindHint) {
   const page = await get(target, { maxBytes: MAX_HTML });
+  if (!page.status) {
+    return { notFound: true, error: `Site not found. Check the address "${target.hostname}" and try again.` };
+  }
+  if (page.status >= 400) {
+    return { notFound: true, error: page.status === 404
+      ? 'That page does not exist (error 404). Check the address and try again.'
+      : `The site answered with an error (HTTP ${page.status}). Check the address, or try again later.` };
+  }
   let origin = target.origin;
   try { origin = new URL(page.url).origin; } catch {}
   const [robots, llms, sitemap] = await Promise.all([
@@ -76,12 +84,20 @@ export default {
       catch (e) { return json({ error: e.message }, 400); }
       const kind = ['restaurant', 'store'].includes(url.searchParams.get('kind')) ? url.searchParams.get('kind') : 'auto';
       const report = await runCheck(target, kind);
+      if (report.notFound) {
+        console.log(JSON.stringify({ event: 'not_found', host: target.hostname }));
+        return json({ error: report.error, notFound: true }, 422);
+      }
       console.log(JSON.stringify({ event: 'check', host: target.hostname, score: report.score }));
       if (env && env.DATA) {
         const key = `check:${report.checkedAt}:${target.hostname}`;
         ctx.waitUntil(env.DATA.put(key, JSON.stringify({ url: report.url, score: report.score, grade: report.grade })));
       }
       return json(report);
+    }
+
+    if (url.pathname === '/api/config') {
+      return json({ teamContactUrl: (env && env.TEAM_CONTACT_URL) || '' });
     }
 
     if (url.pathname === '/api/feedback' && request.method === 'POST') {
@@ -93,9 +109,10 @@ export default {
         helpful: body.helpful === true ? true : body.helpful === false ? false : null,
         message: String(body.message || '').slice(0, 2000),
         contact: String(body.contact || '').slice(0, 200),
+        kind: body.kind === 'lead' ? 'lead' : 'feedback',
       };
-      console.log(JSON.stringify({ event: 'feedback', ...entry }));
-      if (env && env.DATA) ctx.waitUntil(env.DATA.put(`feedback:${entry.at}`, JSON.stringify(entry)));
+      console.log(JSON.stringify({ event: entry.kind, ...entry }));
+      if (env && env.DATA) ctx.waitUntil(env.DATA.put(`${entry.kind}:${entry.at}`, JSON.stringify(entry)));
       return json({ ok: true });
     }
 

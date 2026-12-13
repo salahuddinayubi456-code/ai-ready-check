@@ -53,6 +53,14 @@
   .fb .row { display: flex; gap: 8px; }
   .fb .row button { background: #e7f1ed; color: var(--accent); }
   .fb .row button.on { background: var(--accent); color: #fff; }
+  .rm { background: #f6c94c; color: #1d2320; border-radius: 3px; padding: 0 2px; font-weight: 700; }
+  .warnbox { background: #fff7e0; border: 1px solid #f0d58a; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; font-size: 15px; }
+  .cta { background: var(--accent); color: #fff; border-radius: 14px; padding: 22px; margin-top: 28px; }
+  .cta h2 { margin: 0 0 6px; color: #fff; }
+  .cta p { margin: 0 0 14px; color: #d6ebe4; }
+  .cta input { width: 100%; font: inherit; padding: 11px; border: 0; border-radius: 10px; margin-bottom: 8px; }
+  .cta .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cta button, .cta a.btn { background: #fff; color: var(--accent); text-decoration: none; display: inline-block; font-weight: 600; padding: 12px 18px; border-radius: 10px; }
   footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
   @media (max-width: 560px) { .summary { flex-direction: column; text-align: center; } }
 </style>
@@ -88,7 +96,20 @@
     <div id="checks"></div>
 
     <h2 id="fixesTitle">Copy-paste fixes</h2>
+    <div class="warnbox" id="rmWarn">⚠️ Before pasting: replace every <span class="rm">REPLACE_ME</span> with your real information, or delete that line. Never publish code that still says REPLACE_ME.</div>
     <div id="fixes"></div>
+
+    <div class="cta" id="cta">
+      <h2>Want us to fix this for you?</h2>
+      <p>Team Aina (تیم آینه) can add all of this to your website for you — in English or Dari.</p>
+      <a class="btn" id="ctaLink" href="#" target="_blank" rel="noopener" style="display:none">Message Team Aina</a>
+      <div id="ctaForm" style="margin-top:12px">
+        <input id="leadName" placeholder="Your name and business">
+        <input id="leadContact" placeholder="Phone or email">
+        <div class="btns"><button type="button" id="leadSend">Contact me</button></div>
+        <p id="leadOk" style="margin:10px 0 0"></p>
+      </div>
+    </div>
 
     <h2>Was this useful?</h2>
     <div class="fb">
@@ -127,11 +148,11 @@
     fetch('/api/check?url=' + encodeURIComponent(u) + '&kind=' + $('kind').value)
       .then(function (r) { return r.json(); })
       .then(function (data) {
-        if (data.error) { $('err').textContent = data.error; return; }
+        if (data.error) { $('result').style.display = 'none'; $('err').textContent = data.error; return; }
         render(data);
         history.replaceState(null, '', '?url=' + encodeURIComponent(u));
       })
-      .catch(function () { $('err').textContent = 'Something went wrong. Please try again.'; })
+      .catch(function () { $('result').style.display = 'none'; $('err').textContent = 'Something went wrong. Please try again.'; })
       .finally(function () { $('go').disabled = false; $('go').textContent = 'Check my site'; });
   });
 
@@ -165,6 +186,8 @@
 
     var fx = $('fixes'); fx.innerHTML = '';
     $('fixesTitle').style.display = r.fixes.length ? '' : 'none';
+    $('rmWarn').style.display = r.fixes.some(function (f) { return f.code.indexOf('REPLACE_ME') >= 0; }) ? '' : 'none';
+    $('cta').style.display = r.fixes.length ? '' : 'none';
     r.fixes.forEach(function (f) {
       var card = el('div', 'fix');
       var btn = el('button', 'copy', 'Copy'); btn.type = 'button';
@@ -174,7 +197,11 @@
       card.appendChild(btn);
       card.appendChild(el('h3', null, f.title));
       card.appendChild(el('p', null, f.where));
-      var pre = el('pre'); pre.appendChild(el('code', null, f.code)); card.appendChild(pre);
+      var pre = el('pre'), code = el('code');
+      f.code.split(/(REPLACE_ME)/).forEach(function (part) {
+        code.appendChild(part === 'REPLACE_ME' ? el('span', 'rm', part) : document.createTextNode(part));
+      });
+      pre.appendChild(code); card.appendChild(pre);
       fx.appendChild(card);
     });
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -192,6 +219,18 @@
       body: JSON.stringify({ site: last && last.url, helpful: helpful, message: $('fbMsg').value, contact: $('fbContact').value })
     }).then(function () { $('fbOk').textContent = ' Thank you!'; $('fbMsg').value = ''; });
   });
+
+  $('leadSend').addEventListener('click', function () {
+    var c = $('leadContact').value.trim();
+    if (!c) { $('leadOk').textContent = 'Please add a phone number or email.'; return; }
+    fetch('/api/feedback', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'lead', site: last && last.url, message: $('leadName').value + ' (score ' + (last && last.score) + ')', contact: c })
+    }).then(function () { $('leadOk').textContent = 'Thank you! Team Aina will contact you soon.'; $('leadContact').value = ''; });
+  });
+  fetch('/api/config').then(function (r) { return r.json(); }).then(function (c) {
+    if (c.teamContactUrl) { $('ctaLink').href = c.teamContactUrl; $('ctaLink').style.display = 'inline-block'; }
+  }).catch(function () {});
 
   var q = new URLSearchParams(location.search).get('url');
   if (q) { $('url').value = q; $('f').requestSubmit(); }
