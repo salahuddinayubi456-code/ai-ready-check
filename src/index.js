@@ -12,19 +12,21 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' },
 });
 
-async function get(url, { maxBytes = 200_000 } = {}) {
+const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+async function get(url, { maxBytes = 200_000, ua = UA } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(url, {
       redirect: 'follow',
       signal: ctrl.signal,
-      headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,text/plain,*/*;q=0.8' },
+      headers: { 'user-agent': ua, accept: 'text/html,application/xhtml+xml,text/plain,*/*;q=0.8' },
     });
     const body = (await res.text()).slice(0, maxBytes);
     return { status: res.status, url: res.url || String(url), body, type: res.headers.get('content-type') || '' };
-  } catch {
-    return { status: 0, url: String(url), body: '', type: '' };
+  } catch (e) {
+    return { status: 0, url: String(url), body: '', type: '', timedOut: ctrl.signal.aborted };
   } finally {
     clearTimeout(t);
   }
@@ -34,9 +36,21 @@ async function get(url, { maxBytes = 200_000 } = {}) {
 const looksLikeHtml = (r) => /text\/html/i.test(r.type) || /^\s*<(!doctype|html)/i.test(r.body);
 
 export async function runCheck(target, kindHint) {
-  const page = await get(target, { maxBytes: MAX_HTML });
-  if (!page.status) {
+  let page = await get(target, { maxBytes: MAX_HTML });
+  // Some sites block unknown bots; try once as a normal browser to see the real page.
+  if (page.status === 403 || page.status === 429) {
+    const again = await get(target, { maxBytes: MAX_HTML, ua: BROWSER_UA });
+    if (again.status && again.status < 400) page = again;
+  }
+  if (page.timedOut) {
+    return { notFound: true, error: 'The site took too long to answer (over 10 seconds). Try again — and if it keeps happening, AI agents are probably giving up on it too.' };
+  }
+  // 530 / 52x = Cloudflare could not reach any server for that name.
+  if (!page.status || page.status === 530 || page.status === 523 || page.status === 522) {
     return { notFound: true, error: `Site not found. Check the address "${target.hostname}" and try again.` };
+  }
+  if (page.status === 403 || page.status === 429) {
+    return { notFound: true, error: `This website blocked our check (error ${page.status}). Sites that block automated visitors usually block AI shopping agents too — ask whoever runs the site to allow AI bots (GPTBot, ClaudeBot, PerplexityBot) in their bot protection settings.` };
   }
   if (page.status >= 400) {
     return { notFound: true, error: page.status === 404

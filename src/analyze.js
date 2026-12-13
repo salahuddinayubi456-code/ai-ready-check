@@ -137,7 +137,7 @@ export function detectSignals(html, text) {
   const lower = text.toLowerCase();
   let kind = 'business';
   if (/\b(menu|restaurant|kabob|kebab|dine[- ]in|takeout|take-out|catering|cuisine|appetizer|entree)\b/.test(lower)) kind = 'restaurant';
-  else if (/\b(add to cart|shop now|in stock|our products|buy now|store)\b/.test(lower)) kind = 'store';
+  else if (/\b(add to cart|shop now|in stock|our products|buy now|grocery|our store|visit our store|store hours)\b/.test(lower)) kind = 'store';
   return { prices: [...new Set(prices.map(p => p.replace(/\s+/g, "")))].slice(0, 10), phone: phone.trim(), address: address.trim(), hasHours, words, kind };
 }
 
