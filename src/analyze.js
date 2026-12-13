@@ -144,7 +144,7 @@ export function detectSignals(html, text) {
   // Need at least 3 different signs before guessing a type, so one stray word doesn't decide it.
   const hits = (words) => new Set(words.filter(w => lower.includes(w))).size;
   const scores = {
-    restaurant: hits(['menu', 'restaurant', 'kabob', 'kebab', 'dine-in', 'dine in', 'takeout', 'take-out', 'catering', 'cuisine', 'appetizer', 'entree', 'order online', 'burrito', 'pizza', 'lunch', 'dinner']),
+    restaurant: hits(['menu', 'restaurant', 'kabob', 'kebab', 'dine-in', 'dine in', 'takeout', 'take-out', 'catering', 'cuisine', 'appetizer', 'entree', 'order online', 'burrito', 'pizza', 'lunch', 'dinner', 'breakfast', 'coffee', 'cafe', 'café', 'espresso', 'latte', 'bakery', 'drinks', 'beverages', 'food']),
     service: hits(['solar', 'installation', 'installer', 'contractor', 'licensed', 'free quote', 'free estimate', 'get a quote', 'plumbing', 'plumber', 'electrician', 'roofing', 'hvac', 'remodel', 'repair services', 'service area', 'we serve', 'proudly serving', 'serving ']),
     store: hits(['add to cart', 'shop now', 'in stock', 'our products', 'buy now', 'grocery', 'our store', 'store hours', 'free shipping', 'checkout']),
   };
