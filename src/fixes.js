@@ -50,8 +50,10 @@ export function buildFixes(report) {
   const fixes = [];
 
   // 1. JSON-LD
-  if (['schema_business', 'hours', 'contact', 'prices'].some(id => failing.has(id))) {
-    const type = kind === 'restaurant' ? 'Restaurant' : kind === 'store' ? 'Store' : 'LocalBusiness';
+  if (['schema_business', 'hours', 'contact', 'prices', 'services', 'service_area'].some(id => failing.has(id))) {
+    const existingType = biz && [].concat(biz['@type'] || [])[0];
+    const type = kind === 'restaurant' ? 'Restaurant' : kind === 'store' ? 'Store' :
+      kind === 'service' ? (existingType && existingType !== 'Organization' ? existingType : 'HomeAndConstructionBusiness') : 'LocalBusiness';
     const ld = {
       '@context': 'https://schema.org',
       '@type': type,
@@ -66,6 +68,14 @@ export function buildFixes(report) {
       priceRange: (biz && biz.priceRange) || R,
     };
     if (meta.og && meta.og['og:image']) ld.image = meta.og['og:image'];
+    if (kind === 'service') {
+      delete ld.priceRange;
+      ld.areaServed = (biz && biz.areaServed) || [R + ' (city 1)', R + ' (city 2)'];
+      ld.makesOffer = [
+        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: R + ' (service 1, e.g. installation)', description: R } },
+        { '@type': 'Offer', itemOffered: { '@type': 'Service', name: R + ' (service 2)', description: R } },
+      ];
+    }
     if (kind === 'restaurant') {
       ld.servesCuisine = (biz && biz.servesCuisine) || R;
       ld.hasMenu = (biz && typeof biz.hasMenu === 'string' && biz.hasMenu) || R;
@@ -73,7 +83,9 @@ export function buildFixes(report) {
     fixes.push({
       id: 'jsonld',
       title: 'Add schema.org business data',
-      where: 'Paste inside <head> of your home page (WordPress: a "header scripts" plugin; Wix/Squarespace: Settings → Custom code → Head). Opening hours use 24-hour time, e.g. "Monday", "11:00", "21:00" — add one block per group of days. hasMenu is the link to your menu page.',
+      where: 'Paste inside <head> of your home page (WordPress: a "header scripts" plugin; Wix/Squarespace: Settings → Custom code → Head). Opening hours use 24-hour time, e.g. "Monday", "11:00", "21:00" — add one block per group of days.' +
+        (kind === 'restaurant' ? ' hasMenu is the link to your menu page.' : '') +
+        (kind === 'service' ? ' List every city you work in under areaServed and every service under makesOffer. "@type" can be Electrician, Plumber, RoofingContractor, HVACBusiness or GeneralContractor if one fits better.' : ''),
       lang: 'html',
       code: `<script type="application/ld+json">\n${JSON.stringify(ld, null, 2)}\n</script>`,
     });
@@ -96,10 +108,20 @@ export function buildFixes(report) {
         `- Address: ${sig.address || R}`,
         `- Phone: ${phone}`,
         `- Hours: ${R}`,
-        `- Ordering / delivery: ${R}`,
-        '',
-        `## ${kind === 'restaurant' ? 'Menu' : 'Products'}`,
-        `- ${R} (link to your ${kind === 'restaurant' ? 'menu' : 'products'} page with prices)`,
+        ...(kind === 'service' ? [
+          `- Service area: ${R} (cities you work in)`,
+          `- License: ${R} (license number, if you have one)`,
+          `- How to get a quote: ${R}`,
+          '',
+          '## Services',
+          `- ${R} (service 1): ${R} (one-line description)`,
+          `- ${R} (service 2): ${R}`,
+        ] : [
+          `- Ordering / delivery: ${R}`,
+          '',
+          `## ${kind === 'restaurant' ? 'Menu' : 'Products'}`,
+          `- ${R} (link to your ${kind === 'restaurant' ? 'menu' : 'products'} page with prices)`,
+        ]),
         '',
         '## Contact',
         `- ${R} (link to your contact or directions page)`,
@@ -146,7 +168,7 @@ export function buildFixes(report) {
       title: 'Put key info in plain HTML',
       where: 'Your site builds its content with JavaScript. Ask your web builder to turn on server-side rendering / pre-rendering, or at least add this block to the page HTML.',
       lang: 'html',
-      code: `<section id="business-info">\n  <h2>${name}</h2>\n  <p>${sig.address || R} · <a href="tel:${phone === R ? '' : phone}">${phone}</a></p>\n  <p>Hours: ${R}</p>\n  <p><a href="${R}">${kind === 'restaurant' ? 'Menu & prices' : 'Products & prices'}</a></p>\n</section>`,
+      code: `<section id="business-info">\n  <h2>${name}</h2>\n  <p>${sig.address || R} · <a href="tel:${phone === R ? '' : phone}">${phone}</a></p>\n  <p>Hours: ${R}</p>\n  <p><a href="${R}">${kind === 'restaurant' ? 'Menu & prices' : kind === 'service' ? 'Our services & service area' : 'Products & prices'}</a></p>\n</section>`,
     });
   }
 

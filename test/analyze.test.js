@@ -83,3 +83,28 @@ test('URL normalizing and private-address blocking', () => {
   assert.throws(() => normalizeTarget('http://169.254.169.254/latest'));
   assert.throws(() => normalizeTarget(''));
 });
+
+test('solar installer: detected as service, no price penalty, service fixes', () => {
+  const r = analyze({ url: 'https://baysun.example/', status: 200, html: fx('solar.html'), robots: null, llms: null, sitemap: false });
+  assert.equal(r.kind, 'service');
+  assert.ok(!r.checks.some(c => c.id === 'prices'), 'prices check should not apply');
+  assert.equal(r.checks.find(c => c.id === 'services').status, 'warn');
+  assert.equal(r.checks.find(c => c.id === 'service_area').status, 'warn');
+  const total = r.checks.reduce((s, c) => s + c.weight, 0);
+  assert.equal(total, 100);
+  const fixes = buildFixes(r);
+  const ld = fixes.find(f => f.id === 'jsonld').code;
+  assert.ok(ld.includes('"@type": "HomeAndConstructionBusiness"'));
+  assert.ok(ld.includes('areaServed') && ld.includes('makesOffer'));
+  assert.ok(ld.includes('(209) 555-0188'));
+  assert.ok(!/Afghan|Kabuli|Fremont|Restaurant|priceRange/.test(ld));
+  JSON.parse(ld.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, ''));
+  assert.ok(fixes.find(f => f.id === 'llms').code.includes('## Services'));
+});
+
+test('restaurant and store keep 100-point total', () => {
+  for (const f of ['poor-restaurant.html', 'good-store.html']) {
+    const r = analyze({ url: 'https://x.example/', status: 200, html: fx(f), robots: null, llms: null, sitemap: false });
+    assert.equal(r.checks.reduce((s, c) => s + c.weight, 0), 100, f);
+  }
+});

@@ -96,7 +96,7 @@ export default {
       let target;
       try { target = normalizeTarget(url.searchParams.get('url'), allowLocal); }
       catch (e) { return json({ error: e.message }, 400); }
-      const kind = ['restaurant', 'store'].includes(url.searchParams.get('kind')) ? url.searchParams.get('kind') : 'auto';
+      const kind = ['restaurant', 'store', 'service'].includes(url.searchParams.get('kind')) ? url.searchParams.get('kind') : 'auto';
       const report = await runCheck(target, kind);
       if (report.notFound) {
         console.log(JSON.stringify({ event: 'not_found', host: target.hostname }));

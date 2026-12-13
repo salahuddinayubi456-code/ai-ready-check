@@ -6,12 +6,18 @@ export const AI_BOTS = [
   'PerplexityBot', 'Google-Extended', 'Applebot-Extended',
 ];
 
+export const SERVICE_TYPES = [
+  'HomeAndConstructionBusiness', 'Electrician', 'Plumber', 'RoofingContractor', 'GeneralContractor',
+  'HVACBusiness', 'HousePainter', 'Locksmith', 'MovingCompany', 'AutoRepair', 'AutomotiveBusiness',
+  'ProfessionalService', 'EmergencyService', 'Service',
+];
 const BUSINESS_TYPES = [
   'LocalBusiness', 'Restaurant', 'FoodEstablishment', 'CafeOrCoffeeShop', 'Bakery',
   'FastFoodRestaurant', 'Store', 'GroceryStore', 'ClothingStore', 'ConvenienceStore',
   'ElectronicsStore', 'FurnitureStore', 'HardwareStore', 'JewelryStore', 'AutoRepair',
   'BeautySalon', 'HairSalon', 'AutomotiveBusiness', 'HealthAndBeautyBusiness',
   'ProfessionalService', 'HomeAndConstructionBusiness', 'Organization', 'OnlineStore',
+  ...SERVICE_TYPES.filter(t => t !== 'Service'),
 ];
 
 // ---------- robots.txt ----------
@@ -137,6 +143,7 @@ export function detectSignals(html, text) {
   const lower = text.toLowerCase();
   let kind = 'business';
   if (/\b(menu|restaurant|kabob|kebab|dine[- ]in|takeout|take-out|catering|cuisine|appetizer|entree)\b/.test(lower)) kind = 'restaurant';
+  else if (/\b(solar|installation|installer|contractor|licensed|free (quote|estimate|consultation)|get a quote|plumbing|plumber|electrician|electrical|roofing|hvac|remodel|repair services|service area|we serve)\b/.test(lower)) kind = 'service';
   else if (/\b(add to cart|shop now|in stock|our products|buy now|grocery|our store|visit our store|store hours)\b/.test(lower)) kind = 'store';
   return { prices: [...new Set(prices.map(p => p.replace(/\s+/g, "")))].slice(0, 10), phone: phone.trim(), address: address.trim(), hasHours, words, kind };
 }
@@ -171,6 +178,7 @@ export function analyze(input) {
   const nodes = schema.nodes;
   const kind = kindHint && kindHint !== 'auto' ? kindHint :
     hasType(nodes, ['Restaurant', 'FoodEstablishment', 'CafeOrCoffeeShop', 'Bakery', 'FastFoodRestaurant']) ? 'restaurant' :
+    hasType(nodes, SERVICE_TYPES) ? 'service' :
     hasType(nodes, ['Store', 'GroceryStore', 'OnlineStore', 'Product']) ? 'store' : signals.kind;
 
   add('reachable', 'Site loads over HTTPS', 10, url.startsWith('https://') ? 1 : 0.5,
@@ -219,6 +227,19 @@ export function analyze(input) {
         : 'No address or phone number found.',
     'Agents booking, ordering or giving directions need your exact address and phone.');
 
+  if (kind === 'service') {
+    // Service businesses (solar, plumbing, repair…) usually quote instead of listing prices.
+    const svcInSchema = nodes.some(n => n.makesOffer || n.hasOfferCatalog || typesOf(n).some(t => ['Service', 'OfferCatalog'].includes(t)));
+    const svcInText = /\b(our services|services|we offer|installation|repair|maintenance|consultation)\b/i.test(text);
+    add('services', 'Services are listed', 7, svcInSchema ? 1 : svcInText ? 0.5 : 0,
+      svcInSchema ? 'Services are in structured data.' : svcInText ? 'Services are described in text, but not in structured data.' : 'No list of services found.',
+      'When someone asks an AI "who installs solar panels near me?", it needs to see exactly which services you offer.');
+    const areaInSchema = nodes.some(n => n.areaServed || n.serviceArea);
+    const areaInText = /\b(serving|we serve|service area|areas we serve|proudly serving)\b/i.test(text);
+    add('service_area', 'Service area is clear', 5, areaInSchema ? 1 : areaInText ? 0.5 : 0,
+      areaInSchema ? 'Service area is in structured data.' : areaInText ? 'Service area is mentioned in text, but not in structured data.' : 'No service area (cities you work in) found.',
+      'AI agents match businesses to the customer\'s city. If your cities are not listed, you will not be recommended there.');
+  } else {
   // prices / products / menu
   const offerNode = nodes.some(n => typesOf(n).some(t => ['Offer', 'AggregateOffer', 'Product', 'Menu', 'MenuItem', 'MenuSection'].includes(t)) || n.offers || n.hasMenu || n.menu);
   const priceInSchema = nodes.some(n => n.price != null || n.lowPrice != null || n.priceRange);
@@ -228,6 +249,7 @@ export function analyze(input) {
       signals.prices.length ? `Prices appear in text (${signals.prices.slice(0, 3).join(', ')}), but not in structured data.` :
         offerNode ? 'Products/menu found in structured data, but no prices.' : 'No prices found in the page HTML.',
     'Shopping agents compare prices. If they cannot find yours, they recommend a competitor.');
+  }
 
   add('llms_txt', 'llms.txt file', 8, llms ? 1 : 0,
     llms ? `llms.txt found (${llms.length} characters).` : 'No /llms.txt file.',
