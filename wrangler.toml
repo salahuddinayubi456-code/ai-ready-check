@@ -4,12 +4,10 @@ compatibility_date = "2026-12-01"
 
 rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = true }]
 
-# Optional: store checks + feedback. Create with:
-#   npx wrangler kv namespace create DATA
-# then paste the id below and uncomment.
-# [[kv_namespaces]]
-# binding = "DATA"
-# id = "PASTE_ID_HERE"
+# Stores checks, feedback and customer leads (Cloudflare → Workers KV → ai-ready-check-data)
+[[kv_namespaces]]
+binding = "DATA"
+id = "be6190645e5347f2955d93c132274f52"
 
 [observability]
 enabled = true
