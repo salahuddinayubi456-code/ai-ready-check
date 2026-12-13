@@ -141,10 +141,15 @@ export function detectSignals(html, text) {
   const hasHours = DAY_RE.test(text) && TIME_RE.test(text) || /open\s*24\s*hours/i.test(text);
   const words = text.split(/\s+/).filter(Boolean).length;
   const lower = text.toLowerCase();
-  let kind = 'business';
-  if (/\b(menu|restaurant|kabob|kebab|dine[- ]in|takeout|take-out|catering|cuisine|appetizer|entree)\b/.test(lower)) kind = 'restaurant';
-  else if (/\b(solar|installation|installer|contractor|licensed|free (quote|estimate|consultation)|get a quote|plumbing|plumber|electrician|electrical|roofing|hvac|remodel|repair services|service area|we serve)\b/.test(lower)) kind = 'service';
-  else if (/\b(add to cart|shop now|in stock|our products|buy now|grocery|our store|visit our store|store hours)\b/.test(lower)) kind = 'store';
+  // Need at least 3 different signs before guessing a type, so one stray word doesn't decide it.
+  const hits = (words) => new Set(words.filter(w => lower.includes(w))).size;
+  const scores = {
+    restaurant: hits(['menu', 'restaurant', 'kabob', 'kebab', 'dine-in', 'dine in', 'takeout', 'take-out', 'catering', 'cuisine', 'appetizer', 'entree', 'order online', 'burrito', 'pizza', 'lunch', 'dinner']),
+    service: hits(['solar', 'installation', 'installer', 'contractor', 'licensed', 'free quote', 'free estimate', 'get a quote', 'plumbing', 'plumber', 'electrician', 'roofing', 'hvac', 'remodel', 'repair services', 'service area', 'we serve', 'proudly serving', 'serving ']),
+    store: hits(['add to cart', 'shop now', 'in stock', 'our products', 'buy now', 'grocery', 'our store', 'store hours', 'free shipping', 'checkout']),
+  };
+  let kind = 'business', best = 2;
+  for (const k of ['restaurant', 'service', 'store']) if (scores[k] > best) { kind = k; best = scores[k]; }
   return { prices: [...new Set(prices.map(p => p.replace(/\s+/g, "")))].slice(0, 10), phone: phone.trim(), address: address.trim(), hasHours, words, kind };
 }
 
