@@ -149,3 +149,12 @@ test('"$$" and rating-only Product do not count as prices; multi-location; og:im
   assert.equal(get('open_graph').status, 'warn');
   assert.ok(r.score < 100);
 });
+
+test('warnings: lorem ipsum, COVID notice and stale copyright are flagged', () => {
+  const html = `<html><head><title>X</title></head><body><p>menu kabob restaurant lunch dinner</p><p>Lorem ipsum dolor sit amet. Lorem ipsum again.</p>
+    <p>WE'RE BACK 100% open for indoor dining! Masks are still required until seated.</p><p>Copyright 2021 © X</p><p>${'w '.repeat(120)}</p></body></html>`;
+  const r = analyze({ url: 'https://x.example/', status: 200, html, robots: null, llms: null, sitemap: false });
+  assert.equal(r.warnings.length, 3, JSON.stringify(r.warnings));
+  const clean = analyze({ url: 'https://p.example/', status: 200, html: fx('good-store.html'), robots: null, llms: null, sitemap: false });
+  assert.equal(clean.warnings.length, 0);
+});

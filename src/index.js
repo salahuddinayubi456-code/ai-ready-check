@@ -44,7 +44,7 @@ const looksLikeHtml = (r) => /text\/html/i.test(r.type) || /^\s*<(!doctype|html)
 export async function runCheck(target, kindHint) {
   let page = await get(target, { maxBytes: MAX_HTML });
   // Some sites block unknown bots; try once as a normal browser to see the real page.
-  if (page.status === 403 || page.status === 429) {
+  if (page.status === 403 || page.status === 429 || (page.status >= 520 && page.status <= 529 && page.status !== 530)) {
     const again = await get(target, { maxBytes: MAX_HTML, ua: BROWSER_UA });
     if (again.status && again.status < 400) page = again;
   }
@@ -64,6 +64,9 @@ export async function runCheck(target, kindHint) {
   // Parked / for-sale domains (GoDaddy lander, Sedo, ParkingCrew, Bodis…) are not a real business site.
   if (page.status < 400 && isParked(page)) {
     return { notFound: true, parked: true, error: `"${target.hostname}" is a parked domain — it shows a placeholder or "for sale" page, not a business website. AI agents will find nothing here. If this is your domain, renew it or point it to your real site.` };
+  }
+  if (page.status >= 520 && page.status <= 529) {
+    return { notFound: true, error: `The website's server returned an error to our check (HTTP ${page.status}). It may still open in your browser, but automated visitors — including AI agents — got an error. Try again in a minute; if it repeats, ask your web host to check their firewall / bot settings.` };
   }
   if (page.status >= 400) {
     return { notFound: true, error: page.status === 404

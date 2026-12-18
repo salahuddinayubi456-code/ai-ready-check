@@ -116,6 +116,7 @@
       </div>
     </div>
 
+    <div id="warns"></div>
     <h2>What AI agents see</h2>
     <div id="checks"></div>
 
@@ -210,6 +211,10 @@
     $('summaryText').textContent = fails === 0
       ? 'Great — AI agents can read everything we checked.'
       : fails + ' thing' + (fails > 1 ? 's' : '') + ' to fix. The code below is prefilled with what we found on your site.';
+
+    var wb = $('warns'); wb.innerHTML = '';
+    (r.warnings || []).forEach(function (w) { wb.appendChild(el('div', 'warnbox', '⚠️ ' + w)); });
+    if (r.warnings && r.warnings.length) wb.style.marginTop = '16px';
 
     var box = $('checks'); box.innerHTML = '';
     r.checks.forEach(function (c) {

@@ -284,7 +284,17 @@ export function analyze(input) {
     ogKeys.length ? `Found ${ogKeys.join(', ')}.` + (meta.og['og:image'] ? '' : ' Missing og:image (the photo shown when your link is shared).') : 'No Open Graph tags.',
     'Open Graph tags give a clean name, image and summary when your link is shared or previewed.');
 
-  return finish(url, checks, { kind, meta, signals, schema: { nodes }, biz: bizNode || null });
+  // Not scored: things a person would notice that make the page look abandoned or wrong to an AI.
+  const warnings = [];
+  const lorem = (text.match(/lorem ipsum/gi) || []).length;
+  if (lorem) warnings.push(`Leftover template text: "Lorem ipsum" appears ${lorem} time${lorem > 1 ? 's' : ''}. Replace it with real content — AI agents may repeat it or treat the site as unfinished.`);
+  if (/\b(covid|coronavirus|face coverings?|masks? (are )?(still )?required|social distancing|indoor dining (is )?(now )?(re)?open|100% capacity)\b/i.test(text))
+    warnings.push('Outdated notice: the page still mentions COVID rules (masks, capacity, indoor dining). AI agents may tell customers this is current — remove it.');
+  const yr = text.match(/(?:©|copyright)\s*(?:©\s*)?(20\d\d)(?!\s*[-–]\s*20)/i);
+  if (yr && +yr[1] <= new Date().getUTCFullYear() - 3) warnings.push(`The copyright year is ${yr[1]}, which makes the site look unmaintained. Update it.`);
+  const res = finish(url, checks, { kind, meta, signals, schema: { nodes }, biz: bizNode || null });
+  res.warnings = warnings;
+  return res;
 }
 
 function finish(url, checks, ctx) {
