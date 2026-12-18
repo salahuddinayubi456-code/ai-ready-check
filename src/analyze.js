@@ -154,7 +154,7 @@ export function detectSignals(html, text) {
   };
   let kind = 'business', best = 2;
   for (const k of ['restaurant', 'service', 'store']) if (scores[k] > best) { kind = k; best = scores[k]; }
-  return { prices: [...new Set(prices.map(p => p.replace(/\s+/g, "")))].slice(0, 10), phone: phone.trim(), address: address.trim(), hasHours, words, kind };
+  return { prices: [...new Set(prices.map(p => p.replace(/\s+/g, "")))].slice(0, 10), phone: phone.trim(), address: address.replace(/\s+/g, ' ').trim(), hasHours, words, kind };
 }
 
 // ---------- main ----------

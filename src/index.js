@@ -55,8 +55,11 @@ export async function runCheck(target, kindHint) {
   if (!page.status || page.status === 530 || page.status === 523 || page.status === 522) {
     return { notFound: true, error: `Site not found. Check the address "${target.hostname}" and try again.` };
   }
-  if (page.status === 403 || page.status === 429) {
-    return { notFound: true, error: `This website blocked our check (error ${page.status}). Sites that block automated visitors usually block AI shopping agents too — ask whoever runs the site to allow AI bots (GPTBot, ClaudeBot, PerplexityBot) in their bot protection settings.` };
+  if (page.status === 429) {
+    return { notFound: true, error: 'This website\'s host refused our automated check right now (error 429, "too many requests"). Some restaurant-website platforms limit automated visitors, which can also slow down AI agents. Try again in a minute; if it keeps happening, ask your website provider whether AI bots (GPTBot, ClaudeBot, PerplexityBot) are allowed.' };
+  }
+  if (page.status === 403) {
+    return { notFound: true, error: 'This website blocked our check (error 403). Sites that block automated visitors often block AI shopping agents too — ask whoever runs the site to allow AI bots (GPTBot, ClaudeBot, PerplexityBot) in their bot protection settings.' };
   }
   // Parked / for-sale domains (GoDaddy lander, Sedo, ParkingCrew, Bodis…) are not a real business site.
   if (page.status < 400 && isParked(page)) {
