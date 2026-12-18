@@ -35,7 +35,7 @@ async function get(url, { maxBytes = 200_000, ua = UA } = {}) {
 function isParked(page) {
   const b = page.body.slice(0, 20000);
   return /\/lander(\b|$)/.test(page.url) ||
-    /LANDER_SYSTEM|ap:\s*["']parking["']|parkingcrew|sedoparking|bodis\.com|domain is for sale|buy this domain|this domain may be for sale|parked free|domain parking/i.test(b);
+    /LANDER_SYSTEM|_trfd|ap:\s*["']?parking|["']\/lander["']|parkingcrew|sedoparking|bodis\.com|afternic|dan\.com\/buy|hugedomains|domain is for sale|buy this domain|this domain may be for sale|parked free|domain parking|godaddy\.com\/(domains|forsale)|img1\.wsimg\.com\/parking/i.test(b);
 }
 
 // Some servers answer 200 with their HTML home page for any path; don't count that as a real file.
