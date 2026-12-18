@@ -35,6 +35,27 @@ function buildAddress(biz, sig) {
   };
 }
 
+// Turn schema.org opening hours into "Mon–Sun 11:00–22:00" style text.
+const DAY = { Monday: 'Mon', Tuesday: 'Tue', Wednesday: 'Wed', Thursday: 'Thu', Friday: 'Fri', Saturday: 'Sat', Sunday: 'Sun' };
+function hoursText(biz) {
+  if (!biz) return '';
+  if (typeof biz.openingHours === 'string') return biz.openingHours;
+  if (Array.isArray(biz.openingHours)) return biz.openingHours.join('; ');
+  const spec = [].concat(biz.openingHoursSpecification || []).filter(x => x && x.opens && x.closes);
+  return spec.map(x => {
+    const days = [].concat(x.dayOfWeek || []).map(d => DAY[String(d).replace(/^https?:\/\/schema\.org\//, '')] || d);
+    const d = days.length === 7 ? 'Daily' : days.length > 2 ? `${days[0]}–${days[days.length - 1]}` : days.join(', ');
+    return `${d} ${x.opens}–${x.closes}`;
+  }).join('; ');
+}
+function addrText(biz) {
+  const a = biz && biz.address;
+  if (!a) return '';
+  if (typeof a === 'string') return a;
+  return [a.streetAddress, a.addressLocality, [a.addressRegion, a.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+}
+const urlOf = (v) => typeof v === 'string' ? v : v && (v.url || v['@id'] || (v.target && urlOf(v.target)) || (v.urlTemplate)) || '';
+
 export function buildFixes(report) {
   const { url, checks, kind, context } = report;
   if (!context || report.notFound) return [];
@@ -93,6 +114,9 @@ export function buildFixes(report) {
 
   // 2. llms.txt
   if (failing.has('llms_txt')) {
+    const menuUrl = biz ? urlOf(biz.hasMenu) || urlOf(biz.menu) : '';
+    const order = biz && [].concat(biz.potentialAction || []).find(a => a && /Order/i.test([].concat(a['@type']).join('')));
+    const orderUrl = order ? urlOf(order.target) : '';
     fixes.push({
       id: 'llms',
       title: 'Create /llms.txt',
@@ -105,9 +129,9 @@ export function buildFixes(report) {
         '',
         '## Basics',
         `- Type: ${kind === 'restaurant' ? 'Restaurant' : kind === 'store' ? 'Store' : R}`,
-        `- Address: ${sig.address || R}`,
+        `- Address: ${addrText(biz) || sig.address || R}`,
         `- Phone: ${phone}`,
-        `- Hours: ${R}`,
+        `- Hours: ${hoursText(biz) || R}`,
         ...(kind === 'service' ? [
           `- Service area: ${R} (cities you work in)`,
           `- License: ${R} (license number, if you have one)`,
@@ -117,10 +141,10 @@ export function buildFixes(report) {
           `- ${R} (service 1): ${R} (one-line description)`,
           `- ${R} (service 2): ${R}`,
         ] : [
-          `- Ordering / delivery: ${R}`,
+          `- Ordering / delivery: ${orderUrl || R}`,
           '',
           `## ${kind === 'restaurant' ? 'Menu' : 'Products'}`,
-          `- ${R} (link to your ${kind === 'restaurant' ? 'menu' : 'products'} page with prices)`,
+          menuUrl ? `- [${kind === 'restaurant' ? 'Menu with prices' : 'Products with prices'}](${menuUrl})` : `- ${R} (link to your ${kind === 'restaurant' ? 'menu' : 'products'} page with prices)`,
         ]),
         '',
         '## Contact',

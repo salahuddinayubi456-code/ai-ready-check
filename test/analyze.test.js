@@ -118,3 +118,18 @@ test('locksmith with street-only address: service, address + formatted phone fou
   const contact = r.checks.find(c => c.id === 'contact').detail;
   assert.ok(contact.includes('(510) 490-6036') && contact.includes('Fremont Blvd #18, Fremont, CA'), contact);
 });
+
+test('llms.txt is prefilled from the site\'s own schema (hours, address, menu)', () => {
+  const ld = { '@context': 'https://schema.org', '@type': 'Restaurant', name: 'Ariana', telephone: '+1-510-771-9579',
+    address: { '@type': 'PostalAddress', streetAddress: '39941 Balentine Dr', addressLocality: 'Newark', addressRegion: 'CA', postalCode: '94560' },
+    openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'], opens: '11:00', closes: '22:00' }],
+    hasMenu: { '@type': 'Menu', url: 'https://ariana.example/menu', hasMenuSection: [{ '@type': 'MenuSection', hasMenuItem: [{ '@type': 'MenuItem', name: 'Bolani', offers: { '@type': 'Offer', price: '15.99' } }] }] },
+    potentialAction: { '@type': 'OrderAction', target: { '@type': 'EntryPoint', urlTemplate: 'https://order.example/ariana' } } };
+  const html = `<html><head><title>Ariana</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body><p>menu kabob restaurant lunch dinner ${'word '.repeat(120)}</p></body></html>`;
+  const r = analyze({ url: 'https://ariana.example/', status: 200, html, robots: null, llms: null, sitemap: true });
+  const llms = buildFixes(r).find(f => f.id === 'llms').code;
+  assert.ok(llms.includes('Daily 11:00–22:00'), llms);
+  assert.ok(llms.includes('39941 Balentine Dr, Newark, CA 94560'));
+  assert.ok(llms.includes('https://ariana.example/menu'));
+  assert.ok(llms.includes('https://order.example/ariana'));
+});
