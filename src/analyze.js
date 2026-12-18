@@ -212,10 +212,12 @@ export function analyze(input) {
   const bizMicro = schema.microdata.filter(t => BUSINESS_TYPES.includes(t));
   const bizNodes = nodes.filter(n => typesOf(n).some(t => BUSINESS_TYPES.includes(t)));
   const bizNode = bizNodes.find(n => !typesOf(n).every(t => t === 'Organization')) || bizNodes[0];
+  const onlyOrg = !!bizNode && typesOf(bizNode).every(t => t === 'Organization');
   const locations = bizNodes.filter(n => n.address && !typesOf(n).every(t => t === 'Organization')).length;
   add('schema_business', 'Business described with schema.org', 15,
-    bizNode ? 1 : bizMicro.length ? 0.5 : 0,
-    bizNode ? `Found ${[...new Set(typesOf(bizNode))].join('/')} data${locations > 1 ? ` for ${locations} locations` : ''}.` :
+    bizNode ? (onlyOrg ? 0.5 : 1) : bizMicro.length ? 0.5 : 0,
+    bizNode ? (onlyOrg ? `Only a generic "Organization" is described — it doesn't say this is a ${kind === 'restaurant' ? 'Restaurant' : kind === 'store' ? 'Store' : 'local business'}, or give its address and hours.` :
+      `Found ${[...new Set(typesOf(bizNode))].join('/')} data${locations > 1 ? ` for ${locations} locations` : ''}.`) :
       bizMicro.length ? `Only microdata found (${bizMicro.join(', ')}). JSON-LD is preferred.` :
         ((allTypes.length || schema.microdata.length) ? `Found schema.org data (${[...new Set([...allTypes, ...schema.microdata])].slice(0, 6).join(', ')}), but nothing that says what kind of business this is.` : 'No schema.org business data found.') +
         (schema.errors.length ? ' ' + schema.errors[0] + '.' : ''),
