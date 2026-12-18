@@ -133,3 +133,19 @@ test('llms.txt is prefilled from the site\'s own schema (hours, address, menu)',
   assert.ok(llms.includes('https://ariana.example/menu'));
   assert.ok(llms.includes('https://order.example/ariana'));
 });
+
+test('"$$" and rating-only Product do not count as prices; multi-location; og:image needed', () => {
+  const graph = { '@context': 'https://schema.org', '@graph': [
+    { '@type': 'Organization', name: 'Kabob Co' },
+    { '@type': 'Product', name: 'site', aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.6 } },
+    { '@type': 'Restaurant', name: 'Kabob - A', telephone: '1', address: { '@type': 'PostalAddress', streetAddress: '1 A St' }, priceRange: '$$', openingHoursSpecification: [{ opens: '11:00', closes: '21:00', dayOfWeek: 'Monday' }] },
+    { '@type': 'Restaurant', name: 'Kabob - B', telephone: '2', address: { '@type': 'PostalAddress', streetAddress: '2 B St' }, priceRange: '$$' } ] };
+  const html = `<html><head><title>Kabob</title><meta property="og:title" content="K"><meta property="og:type" content="website"><meta property="og:url" content="x">
+    <script type="application/ld+json">${JSON.stringify(graph)}</script></head><body><a href="/menu/">Menu</a><p>restaurant kabob lunch dinner ${'w '.repeat(120)}</p></body></html>`;
+  const r = analyze({ url: 'https://k.example/', status: 200, html, robots: null, llms: 'x', sitemap: true });
+  const get = id => r.checks.find(c => c.id === id);
+  assert.equal(get('prices').status, 'warn', get('prices').detail);
+  assert.match(get('schema_business').detail, /Restaurant data for 2 locations/);
+  assert.equal(get('open_graph').status, 'warn');
+  assert.ok(r.score < 100);
+});

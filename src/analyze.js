@@ -210,10 +210,12 @@ export function analyze(input) {
   // schema business
   const allTypes = [...new Set(nodes.flatMap(typesOf))];
   const bizMicro = schema.microdata.filter(t => BUSINESS_TYPES.includes(t));
-  const bizNode = nodes.find(n => typesOf(n).some(t => BUSINESS_TYPES.includes(t)));
+  const bizNodes = nodes.filter(n => typesOf(n).some(t => BUSINESS_TYPES.includes(t)));
+  const bizNode = bizNodes.find(n => !typesOf(n).every(t => t === 'Organization')) || bizNodes[0];
+  const locations = bizNodes.filter(n => n.address && !typesOf(n).every(t => t === 'Organization')).length;
   add('schema_business', 'Business described with schema.org', 15,
     bizNode ? 1 : bizMicro.length ? 0.5 : 0,
-    bizNode ? `Found ${[...new Set(typesOf(bizNode))].join('/')} data.` :
+    bizNode ? `Found ${[...new Set(typesOf(bizNode))].join('/')} data${locations > 1 ? ` for ${locations} locations` : ''}.` :
       bizMicro.length ? `Only microdata found (${bizMicro.join(', ')}). JSON-LD is preferred.` :
         ((allTypes.length || schema.microdata.length) ? `Found schema.org data (${[...new Set([...allTypes, ...schema.microdata])].slice(0, 6).join(', ')}), but nothing that says what kind of business this is.` : 'No schema.org business data found.') +
         (schema.errors.length ? ' ' + schema.errors[0] + '.' : ''),
@@ -250,13 +252,15 @@ export function analyze(input) {
       'AI agents match businesses to the customer\'s city. If your cities are not listed, you will not be recommended there.');
   } else {
   // prices / products / menu
-  const offerNode = nodes.some(n => typesOf(n).some(t => ['Offer', 'AggregateOffer', 'Product', 'Menu', 'MenuItem', 'MenuSection'].includes(t)) || n.offers || n.hasMenu || n.menu);
-  const priceInSchema = nodes.some(n => n.price != null || n.lowPrice != null || n.priceRange);
-  const pScore = offerNode && priceInSchema ? 1 : (offerNode || signals.prices.length) ? 0.5 : 0;
+  const offerNode = nodes.some(n => typesOf(n).some(t => ['Offer', 'AggregateOffer', 'Menu', 'MenuItem', 'MenuSection'].includes(t)) || n.offers || n.hasMenu || n.menu);
+  const priceInSchema = nodes.some(n => n.price != null || n.lowPrice != null);
+  const menuLink = /href=["'][^"']*\b(menu|products|shop)\b/i.test(html);
+  const pScore = priceInSchema ? 1 : (offerNode || signals.prices.length || menuLink) ? 0.5 : 0;
   add('prices', kind === 'restaurant' ? 'Menu and prices are readable' : 'Products and prices are readable', 12, pScore,
     pScore === 1 ? 'Products/menu with prices are in structured data.' :
       signals.prices.length ? `Prices appear in text (${signals.prices.slice(0, 3).join(', ')}), but not in structured data.` :
-        offerNode ? 'Products/menu found in structured data, but no prices.' : 'No prices found in the page HTML.',
+        offerNode ? 'Products/menu found in structured data, but no prices.' :
+        menuLink ? `There is a ${kind === 'restaurant' ? 'menu' : 'products'} page, but no prices in this page or its structured data ("$$" is not a price).` : 'No prices found in the page HTML.',
     'Shopping agents compare prices. If they cannot find yours, they recommend a competitor.');
   }
 
@@ -275,8 +279,9 @@ export function analyze(input) {
     'The title and description are the first summary any agent reads.');
 
   const ogKeys = Object.keys(meta.og);
-  add('open_graph', 'Open Graph tags', 5, ogKeys.length >= 3 ? 1 : ogKeys.length ? 0.5 : 0,
-    ogKeys.length ? `Found ${ogKeys.join(', ')}.` : 'No Open Graph tags.',
+  const ogFull = meta.og['og:title'] && meta.og['og:image'];
+  add('open_graph', 'Open Graph tags', 5, ogFull ? 1 : ogKeys.length ? 0.5 : 0,
+    ogKeys.length ? `Found ${ogKeys.join(', ')}.` + (meta.og['og:image'] ? '' : ' Missing og:image (the photo shown when your link is shared).') : 'No Open Graph tags.',
     'Open Graph tags give a clean name, image and summary when your link is shared or previewed.');
 
   return finish(url, checks, { kind, meta, signals, schema: { nodes }, biz: bizNode || null });
