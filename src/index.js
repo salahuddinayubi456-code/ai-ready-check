@@ -32,6 +32,12 @@ async function get(url, { maxBytes = 200_000, ua = UA } = {}) {
   }
 }
 
+function isParked(page) {
+  const b = page.body.slice(0, 20000);
+  return /\/lander(\b|$)/.test(page.url) ||
+    /LANDER_SYSTEM|ap:\s*["']parking["']|parkingcrew|sedoparking|bodis\.com|domain is for sale|buy this domain|this domain may be for sale|parked free|domain parking/i.test(b);
+}
+
 // Some servers answer 200 with their HTML home page for any path; don't count that as a real file.
 const looksLikeHtml = (r) => /text\/html/i.test(r.type) || /^\s*<(!doctype|html)/i.test(r.body);
 
@@ -52,6 +58,10 @@ export async function runCheck(target, kindHint) {
   if (page.status === 403 || page.status === 429) {
     return { notFound: true, error: `This website blocked our check (error ${page.status}). Sites that block automated visitors usually block AI shopping agents too — ask whoever runs the site to allow AI bots (GPTBot, ClaudeBot, PerplexityBot) in their bot protection settings.` };
   }
+  // Parked / for-sale domains (GoDaddy lander, Sedo, ParkingCrew, Bodis…) are not a real business site.
+  if (page.status < 400 && isParked(page)) {
+    return { notFound: true, parked: true, error: `"${target.hostname}" is a parked domain — it shows a placeholder or "for sale" page, not a business website. AI agents will find nothing here. If this is your domain, renew it or point it to your real site.` };
+  }
   if (page.status >= 400) {
     return { notFound: true, error: page.status === 404
       ? 'That page does not exist (error 404). Check the address and try again.'
@@ -69,7 +79,7 @@ export async function runCheck(target, kindHint) {
     status: page.status,
     html: page.status && page.status < 400 ? page.body : '',
     robots: robots.status === 200 && !looksLikeHtml(robots) ? robots.body : null,
-    llms: llms.status === 200 && !looksLikeHtml(llms) && llms.body.trim() ? llms.body : null,
+    llms: llms.status === 200 && !looksLikeHtml(llms) && llms.body.trim() && !/^\s*(user-agent|disallow|allow|sitemap)\s*:/im.test(llms.body.trim().split('\n')[0]) ? llms.body : null,
     sitemap: sitemap.status === 200 && /<(urlset|sitemapindex)/i.test(sitemap.body),
     kindHint,
   });
