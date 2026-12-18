@@ -108,3 +108,13 @@ test('restaurant and store keep 100-point total', () => {
     assert.equal(r.checks.reduce((s, c) => s + c.weight, 0), 100, f);
   }
 });
+
+test('locksmith with street-only address: service, address + formatted phone found', () => {
+  const html = `<html><head><title>Chida locksmith</title></head><body><p>Fremont Blvd #18, Fremont, CA</p><a href="tel:5104906036">Call</a>
+    <p>Locksmith services. Locked out? 24/7 emergency lockout. Office lock rekeying. Make appointment.</p><p>${'word '.repeat(120)}</p></body></html>`;
+  const r = analyze({ url: 'https://lock.example/', status: 200, html, robots: null, llms: null, sitemap: false });
+  assert.equal(r.kind, 'service');
+  assert.ok(!r.checks.some(c => c.id === 'prices'));
+  const contact = r.checks.find(c => c.id === 'contact').detail;
+  assert.ok(contact.includes('(510) 490-6036') && contact.includes('Fremont Blvd #18, Fremont, CA'), contact);
+});

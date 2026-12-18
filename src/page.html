@@ -61,6 +61,8 @@
   .cta input { width: 100%; font: inherit; padding: 11px; border: 0; border-radius: 10px; margin-bottom: 8px; }
   .cta .btns { display: flex; gap: 8px; flex-wrap: wrap; }
   .cta button, .cta a.btn { background: #fff; color: var(--accent); text-decoration: none; display: inline-block; font-weight: 600; padding: 12px 18px; border-radius: 10px; }
+  .examples { margin: 10px 4px 0; font-size: 14px; color: var(--muted); }
+  .examples button { background: #e7f1ed; color: var(--accent); padding: 6px 12px; font-size: 14px; margin: 4px 4px 0 0; }
   .nosite-link { display: inline-block; margin: 6px 4px 0; color: var(--accent); font-weight: 600; background: none; padding: 0; text-decoration: underline; }
   #nosite { display: none; margin-top: 28px; }
   .ns-item { display: flex; gap: 12px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; }
@@ -84,7 +86,7 @@
   <p class="lede">People now ask ChatGPT, Claude and Perplexity "where can I buy…" or "which restaurant is open now?" Enter your shop, restaurant or service business website to see what those agents can find — and get the code to fix what they can't.</p>
 
   <form id="f">
-    <input type="text" id="url" placeholder="yourshop.com" autocomplete="url" required aria-label="Website address">
+    <input type="text" id="url" placeholder="Type your website address" autocomplete="url" required aria-label="Website address">
     <select id="kind" aria-label="Business type">
       <option value="auto">Detect type</option>
       <option value="restaurant">Restaurant</option>
@@ -94,6 +96,13 @@
     <button id="go">Check my site</button>
   </form>
   <p class="hint">Free. Checks prices, hours, products, schema.org data, llms.txt and AI-bot access. Takes about 10 seconds.</p>
+  <div class="examples">No account, no sign-up. See a sample report in one click:
+    <div>
+      <button type="button" class="ex" data-url="chipotle.com" data-kind="restaurant">🌯 Restaurant</button>
+      <button type="button" class="ex" data-url="sunrun.com" data-kind="service">☀️ Solar company</button>
+      <button type="button" class="ex" data-url="starbucks.com" data-kind="restaurant">☕ Coffee shop</button>
+    </div>
+  </div>
   <button type="button" class="nosite-link" id="nositeBtn">No website? Check your business here →</button>
   <div class="err" id="err" role="alert"></div>
 
@@ -312,6 +321,14 @@
       if (!r.ok) throw new Error();
       $('nsOk').textContent = 'Thank you! Team Aina will contact you soon.'; $('nsContact').value = '';
     }).catch(function () { $('nsOk').textContent = 'Sorry, that did not send. Please try again.'; });
+  });
+
+  document.querySelectorAll('.ex').forEach(function (b) {
+    b.addEventListener('click', function () {
+      $('url').value = b.getAttribute('data-url');
+      $('kind').value = b.getAttribute('data-kind');
+      $('f').requestSubmit();
+    });
   });
 
   var q = new URLSearchParams(location.search).get('url');

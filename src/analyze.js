@@ -131,13 +131,17 @@ const PRICE_RE = /(?:\$|USD\s?)\s?\d{1,5}(?:[.,]\d{2})?/g;
 const TIME_RE = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)/i;
 const DAY_RE = /\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(day|sday|nesday|rsday|urday)?\b/i;
 const PHONE_RE = /\(?\b\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/;
+const STREET = '(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Ct|Court|Pkwy|Parkway|Hwy|Highway|Pl|Place|Plaza)';
+const CITY_ADDRESS_RE = new RegExp('\\b(?:\\d{1,6}\\s+)?[A-Z][A-Za-z.\'-]*(?:\\s[A-Z][A-Za-z.\'-]*){0,3}\\s' + STREET + '\\b\\.?(?:\\s*(?:#|Ste\\.?|Suite|Unit)\\s*\\w+)?,\\s*[A-Z][A-Za-z ]+,\\s*[A-Z]{2}\\b(?:\\s+\\d{5})?');
 const ADDRESS_RE = /\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s){0,5}(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Ct|Court|Pkwy|Parkway|Hwy|Highway|Pl|Place|Plaza)\b\.?/i;
 
 export function detectSignals(html, text) {
   const prices = text.match(PRICE_RE) || [];
   const telLink = html.match(/href=["']tel:([^"']+)["']/i);
-  const phone = telLink ? telLink[1] : (text.match(PHONE_RE) || [''])[0];
-  const address = (text.match(ADDRESS_RE) || [''])[0];
+  let phone = (text.match(PHONE_RE) || [''])[0] || (telLink ? decodeURIComponent(telLink[1]) : '');
+  const digits = phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  if (digits.length === 10 && !/[()\-.\s]/.test(phone)) phone = `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  const address = (text.match(CITY_ADDRESS_RE) || text.match(ADDRESS_RE) || [''])[0];
   const hasHours = DAY_RE.test(text) && TIME_RE.test(text) || /open\s*24\s*hours/i.test(text);
   const words = text.split(/\s+/).filter(Boolean).length;
   const lower = text.toLowerCase();
@@ -145,7 +149,7 @@ export function detectSignals(html, text) {
   const hits = (words) => new Set(words.filter(w => lower.includes(w))).size;
   const scores = {
     restaurant: hits(['menu', 'restaurant', 'kabob', 'kebab', 'dine-in', 'dine in', 'takeout', 'take-out', 'catering', 'cuisine', 'appetizer', 'entree', 'order online', 'burrito', 'pizza', 'lunch', 'dinner', 'breakfast', 'coffee', 'cafe', 'café', 'espresso', 'latte', 'bakery', 'drinks', 'beverages', 'food']),
-    service: hits(['solar', 'installation', 'installer', 'contractor', 'licensed', 'free quote', 'free estimate', 'get a quote', 'plumbing', 'plumber', 'electrician', 'roofing', 'hvac', 'remodel', 'repair services', 'service area', 'we serve', 'proudly serving', 'serving ']),
+    service: hits(['solar', 'installation', 'installer', 'contractor', 'licensed', 'free quote', 'free estimate', 'get a quote', 'plumbing', 'plumber', 'electrician', 'roofing', 'hvac', 'remodel', 'repair services', 'service area', 'we serve', 'proudly serving', 'serving ', 'locksmith', 'lockout', 'rekey', 'key replacement', '24/7', 'emergency service', 'mobile service', 'towing', 'auto repair', 'cleaning service', 'pest control', 'landscaping', 'make appointment', 'book an appointment']),
     store: hits(['add to cart', 'shop now', 'in stock', 'our products', 'buy now', 'grocery', 'our store', 'store hours', 'free shipping', 'checkout']),
   };
   let kind = 'business', best = 2;
