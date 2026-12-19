@@ -52,7 +52,9 @@ const ADDRESS_PATTERNS = [
   // Dari / Persian: "سرک ...", "ناحیه ...", "کوچه ...", "چهارراهی ..."
   /(?:سرک|جاده|ناحیه|ناحیهٔ|کوچه|چهارراهی|چهارراه|خیابان|بلوار|مارکیت|مارکت|شهرک)\s+[^\n،,.]{2,50}/,
 ];
-export function findAddress(text) {
+export function findAddress(rawText) {
+  // A copyright line ("© 2026 Roshan") looks like a postcode + city; drop it first.
+  const text = rawText.replace(/(?:©|\(c\)|copyright|all rights reserved)\s*(?:©\s*)?\d{4}(?:\s*[-–]\s*\d{4})?/gi, ' ');
   for (const re of ADDRESS_PATTERNS) {
     const m = text.match(re);
     if (m) return m[0].replace(/\s+/g, ' ').trim().slice(0, 90);
