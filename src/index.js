@@ -2,6 +2,7 @@ import { analyze } from './analyze.js';
 import { buildFixes } from './fixes.js';
 import PAGE from './page.html';
 import { normalizeTarget } from './normalize.js';
+import { errText, pickLang } from './i18n.js';
 
 const UA = 'Mozilla/5.0 (compatible; AI-Ready-Check/1.0; +https://github.com/salahuddinayubi456-code/ai-ready-check)';
 const MAX_HTML = 2_000_000;
@@ -41,7 +42,8 @@ function isParked(page) {
 // Some servers answer 200 with their HTML home page for any path; don't count that as a real file.
 const looksLikeHtml = (r) => /text\/html/i.test(r.type) || /^\s*<(!doctype|html)/i.test(r.body);
 
-export async function runCheck(target, kindHint) {
+export async function runCheck(target, kindHint, lang = 'en') {
+  const E = (key, p) => ({ notFound: true, error: errText(lang, key, p) });
   let page = await get(target, { maxBytes: MAX_HTML });
   // Some sites block unknown bots; try once as a normal browser to see the real page.
   if (page.status === 403 || page.status === 429 || (page.status >= 520 && page.status <= 529 && page.status !== 530)) {
@@ -49,29 +51,27 @@ export async function runCheck(target, kindHint) {
     if (again.status && again.status < 400) page = again;
   }
   if (page.timedOut) {
-    return { notFound: true, error: 'The site took too long to answer (over 10 seconds). Try again — and if it keeps happening, AI agents are probably giving up on it too.' };
+    return E('timeout');
   }
   // 530 / 52x = Cloudflare could not reach any server for that name.
   if (!page.status || page.status === 530 || page.status === 523 || page.status === 522) {
-    return { notFound: true, error: `Site not found. Check the address "${target.hostname}" and try again.` };
+    return E('notfound', { host: target.hostname });
   }
   if (page.status === 429) {
-    return { notFound: true, error: 'This website\'s host refused our automated check right now (error 429, "too many requests"). Some restaurant-website platforms limit automated visitors, which can also slow down AI agents. Try again in a minute; if it keeps happening, ask your website provider whether AI bots (GPTBot, ClaudeBot, PerplexityBot) are allowed.' };
+    return E('e429');
   }
   if (page.status === 403) {
-    return { notFound: true, error: 'This website blocked our check (error 403). Sites that block automated visitors often block AI shopping agents too — ask whoever runs the site to allow AI bots (GPTBot, ClaudeBot, PerplexityBot) in their bot protection settings.' };
+    return E('e403');
   }
   // Parked / for-sale domains (GoDaddy lander, Sedo, ParkingCrew, Bodis…) are not a real business site.
   if (page.status < 400 && isParked(page)) {
-    return { notFound: true, parked: true, error: `"${target.hostname}" is a parked domain — it shows a placeholder or "for sale" page, not a business website. AI agents will find nothing here. If this is your domain, renew it or point it to your real site.` };
+    return { ...E('parked', { host: target.hostname }), parked: true };
   }
   if (page.status >= 520 && page.status <= 529) {
-    return { notFound: true, error: `The website's server returned an error to our check (HTTP ${page.status}). It may still open in your browser, but automated visitors — including AI agents — got an error. Try again in a minute; if it repeats, ask your web host to check their firewall / bot settings.` };
+    return E('e52x', { status: page.status });
   }
   if (page.status >= 400) {
-    return { notFound: true, error: page.status === 404
-      ? 'That page does not exist (error 404). Check the address and try again.'
-      : `The site answered with an error (HTTP ${page.status}). Check the address, or try again later.` };
+    return page.status === 404 ? E('e404') : E('eother', { status: page.status });
   }
   let origin = target.origin;
   try { origin = new URL(page.url).origin; } catch {}
@@ -88,6 +88,7 @@ export async function runCheck(target, kindHint) {
     llms: llms.status === 200 && !looksLikeHtml(llms) && llms.body.trim() && !/^\s*(user-agent|disallow|allow|sitemap)\s*:/im.test(llms.body.trim().split('\n')[0]) ? llms.body : null,
     sitemap: sitemap.status === 200 && /<(urlset|sitemapindex)/i.test(sitemap.body),
     kindHint,
+    lang,
   });
   report.fixes = buildFixes(report);
   delete report.context; // internal only
@@ -111,9 +112,9 @@ export default {
     if (url.pathname === '/api/check' && request.method === 'GET') {
       let target;
       try { target = normalizeTarget(url.searchParams.get('url'), allowLocal); }
-      catch (e) { return json({ error: e.message }, 400); }
+      catch (e) { return json({ error: errText(pickLang(url.searchParams.get('lang')), e.key || 'bad') }, 400); }
       const kind = ['restaurant', 'store', 'service'].includes(url.searchParams.get('kind')) ? url.searchParams.get('kind') : 'auto';
-      const report = await runCheck(target, kind);
+      const report = await runCheck(target, kind, pickLang(url.searchParams.get('lang')));
       if (report.notFound) {
         console.log(JSON.stringify({ event: 'not_found', host: target.hostname }));
         return json({ error: report.error, notFound: true }, 422);

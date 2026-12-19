@@ -2,6 +2,7 @@
 // RULE: never invent business facts. Use only what we detected on the site;
 // everything else is the literal marker REPLACE_ME so an owner can't paste wrong info by accident.
 import { AI_BOTS } from './analyze.js';
+import { fixText, pickLang } from './i18n.js';
 
 export const R = 'REPLACE_ME';
 
@@ -13,7 +14,7 @@ function guessName(meta, biz, url) {
 }
 
 // Prefer a structured address already on the site; else the street line we spotted; else REPLACE_ME.
-function buildAddress(biz, sig) {
+function buildAddress(biz, sig, country) {
   const a = biz && biz.address;
   if (a && typeof a === 'object' && !Array.isArray(a)) {
     return {
@@ -22,7 +23,7 @@ function buildAddress(biz, sig) {
       addressLocality: a.addressLocality || R,
       addressRegion: a.addressRegion || R,
       postalCode: a.postalCode || R,
-      addressCountry: a.addressCountry || 'US',
+      addressCountry: a.addressCountry || country || R,
     };
   }
   return {
@@ -31,7 +32,7 @@ function buildAddress(biz, sig) {
     addressLocality: R,
     addressRegion: R,
     postalCode: R,
-    addressCountry: 'US',
+    addressCountry: country || R,
   };
 }
 
@@ -62,6 +63,8 @@ export function buildFixes(report) {
   const meta = context.meta || {};
   const sig = context.signals || {};
   const biz = context.biz || null;
+  const lang = pickLang(report.lang);
+  const country = context.country || '';
   const failing = new Set(checks.filter(c => c.status !== 'pass').map(c => c.id));
 
   const name = guessName(meta, biz, url);
@@ -82,7 +85,7 @@ export function buildFixes(report) {
       url: origin + '/',
       description: meta.description || R,
       telephone: phone,
-      address: buildAddress(biz, sig),
+      address: buildAddress(biz, sig, context.country),
       openingHoursSpecification: [
         { '@type': 'OpeningHoursSpecification', dayOfWeek: [R], opens: R, closes: R },
       ],
@@ -103,10 +106,8 @@ export function buildFixes(report) {
     }
     fixes.push({
       id: 'jsonld',
-      title: 'Add schema.org business data',
-      where: 'Paste inside <head> of your home page (WordPress: a "header scripts" plugin; Wix/Squarespace: Settings → Custom code → Head). Opening hours use 24-hour time, e.g. "Monday", "11:00", "21:00" — add one block per group of days.' +
-        (kind === 'restaurant' ? ' hasMenu is the link to your menu page.' : '') +
-        (kind === 'service' ? ' List every city you work in under areaServed and every service under makesOffer. "@type" can be Electrician, Plumber, RoofingContractor, HVACBusiness or GeneralContractor if one fits better.' : ''),
+      title: fixText(lang, 'jsonld_title'),
+      where: fixText(lang, 'jsonld_where', { kind }),
       lang: 'html',
       code: `<script type="application/ld+json">\n${JSON.stringify(ld, null, 2)}\n</script>`,
     });
@@ -119,8 +120,8 @@ export function buildFixes(report) {
     const orderUrl = order ? urlOf(order.target) : '';
     fixes.push({
       id: 'llms',
-      title: 'Create /llms.txt',
-      where: `Save as a plain text file reachable at ${origin}/llms.txt`,
+      title: fixText(lang, 'llms_title'),
+      where: fixText(lang, 'llms_where', { origin }),
       lang: 'markdown',
       code: [
         `# ${name}`,
@@ -157,8 +158,8 @@ export function buildFixes(report) {
   if (failing.has('ai_bots')) {
     fixes.push({
       id: 'robots',
-      title: 'Let AI agents in (robots.txt)',
-      where: `Add to the top of ${origin}/robots.txt (and remove any "Disallow: /" lines for these bots).`,
+      title: fixText(lang, 'robots_title'),
+      where: fixText(lang, 'robots_where', { origin }),
       lang: 'text',
       code: AI_BOTS.map(b => `User-agent: ${b}\nAllow: /`).join('\n\n'),
     });
@@ -169,8 +170,8 @@ export function buildFixes(report) {
     const desc = meta.description || R;
     fixes.push({
       id: 'meta',
-      title: 'Title, description and Open Graph tags',
-      where: 'Paste inside <head>.',
+      title: fixText(lang, 'meta_title'),
+      where: fixText(lang, 'meta_where'),
       lang: 'html',
       code: [
         meta.title ? null : `<title>${name} | ${R}</title>`,
@@ -189,8 +190,8 @@ export function buildFixes(report) {
   if (failing.has('readable')) {
     fixes.push({
       id: 'readable',
-      title: 'Put key info in plain HTML',
-      where: 'Your site builds its content with JavaScript. Ask your web builder to turn on server-side rendering / pre-rendering, or at least add this block to the page HTML.',
+      title: fixText(lang, 'readable_title'),
+      where: fixText(lang, 'readable_where'),
       lang: 'html',
       code: `<section id="business-info">\n  <h2>${name}</h2>\n  <p>${sig.address || R} · <a href="tel:${phone === R ? '' : phone}">${phone}</a></p>\n  <p>Hours: ${R}</p>\n  <p><a href="${R}">${kind === 'restaurant' ? 'Menu & prices' : kind === 'service' ? 'Our services & service area' : 'Products & prices'}</a></p>\n</section>`,
     });
@@ -200,8 +201,8 @@ export function buildFixes(report) {
   if (failing.has('sitemap')) {
     fixes.push({
       id: 'sitemap',
-      title: 'Add a sitemap',
-      where: `Most site builders (WordPress, Wix, Squarespace, Shopify) make this automatically — check settings first. Otherwise save as ${origin}/sitemap.xml and list each real page.`,
+      title: fixText(lang, 'sitemap_title'),
+      where: fixText(lang, 'sitemap_where', { origin }),
       lang: 'xml',
       code: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${origin}/</loc></url>\n  <url><loc>${R}</loc></url>\n</urlset>`,
     });

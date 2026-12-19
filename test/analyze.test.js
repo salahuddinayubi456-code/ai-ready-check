@@ -158,3 +158,63 @@ test('warnings: lorem ipsum, COVID notice and stale copyright are flagged', () =
   const clean = analyze({ url: 'https://p.example/', status: 200, html: fx('good-store.html'), robots: null, llms: null, sitemap: false });
   assert.equal(clean.warnings.length, 0);
 });
+
+// ---------- international ----------
+const run = (html, url, extra = {}) => analyze({ url, status: 200, html, robots: null, llms: null, sitemap: false, ...extra });
+const pad = 'wort '.repeat(120);
+
+test('German restaurant: +49 phone, Straße address, € prices, German hours, country DE', () => {
+  const html = `<html lang="de"><head><title>Kabul Grill Berlin</title></head><body><h1>Kabul Grill</h1>
+    <p>Afghanisches Restaurant. Speisekarte, Mittagstisch und Lieferservice.</p>
+    <p>Hauptstraße 12, 10115 Berlin · Tel: +49 30 1234567</p>
+    <p>Öffnungszeiten: Montag–Samstag 11:00–22:00 Uhr</p><p>Qabuli Palau 14,90 € · Mantu 9,50 €</p><p>${pad}</p></body></html>`;
+  const r = run(html, 'https://kabulgrill.de/');
+  const get = id => r.checks.find(c => c.id === id);
+  assert.equal(r.kind, 'restaurant');
+  assert.equal(r.country, 'DE');
+  assert.equal(get('hours').status, 'warn', get('hours').detail);
+  assert.match(get('contact').detail, /\+49 30 1234567/);
+  assert.match(get('contact').detail, /Hauptstraße 12/);
+  assert.match(get('prices').detail, /14,90 €/);
+  const ld = buildFixes(r).find(f => f.id === 'jsonld').code;
+  assert.ok(ld.includes('"addressCountry": "DE"'), ld);
+  assert.ok(!ld.includes('"addressCountry": "US"'));
+});
+
+test('French and UK sites: rue address, £ price, country from TLD', () => {
+  const fr = run(`<html lang="fr"><body><p>Restaurant afghan. Carte, déjeuner, dîner, à emporter.</p><p>12 rue de la Paix, 75002 Paris</p><p>Tél : +33 1 42 68 53 00</p><p>Ouvert du lundi au samedi de 12h à 23h</p><p>Kabuli 16 €</p><p>${pad}</p></body></html>`, 'https://kaboul.fr/');
+  assert.equal(fr.country, 'FR');
+  assert.match(fr.checks.find(c => c.id === 'contact').detail, /12 rue de la Paix/);
+  assert.equal(fr.checks.find(c => c.id === 'hours').status, 'warn');
+  const uk = run(`<html><body><p>Afghan restaurant menu, takeaway, lunch and dinner.</p><p>10 Green Lanes, London N16 9AA</p><p>Kabuli Pulao £12.50</p><p>${pad}</p></body></html>`, 'https://kabul.co.uk/');
+  assert.equal(uk.country, 'GB');
+  assert.match(uk.checks.find(c => c.id === 'prices').detail, /£12\.50/);
+});
+
+test('Dari site in Kabul: Persian digits, +93 phone, Afghani prices, Dari hours and type', () => {
+  const html = `<html lang="fa"><body dir="rtl"><h1>رستورانت بامیان</h1><p>منو: قابلی پلو، منتو، بولانی و کباب. غذا و چای تازه.</p>
+    <p>آدرس: سرک دارالامان، ناحیهٔ ششم، کابل</p><p>تلفن: +۹۳ ۷۰۰ ۱۲۳ ۴۵۶</p>
+    <p>ساعت کار: هر روز ۱۰ صبح تا ۱۰ شب</p><p>قابلی پلو ۳۵۰ افغانی · منتو ۲۰۰ افغانی</p><p>${'کلمه '.repeat(120)}</p></body></html>`;
+  const r = run(html, 'https://bamyanrestaurant.af/', { lang: 'fa' });
+  const get = id => r.checks.find(c => c.id === id);
+  assert.equal(r.kind, 'restaurant');
+  assert.equal(r.country, 'AF');
+  assert.equal(get('hours').status, 'warn', get('hours').detail);
+  assert.match(get('contact').detail, /\+93 700 123 456/);
+  assert.match(get('contact').detail, /سرک دارالامان/);
+  assert.match(get('prices').detail, /350 افغانی/);
+  // report text in Dari
+  assert.equal(get('hours').label, 'ساعت کار برای ماشین خواناست');
+  assert.ok(/[\u0600-\u06FF]/.test(get('prices').detail));
+  assert.ok(['آماده', 'نیمه آماده', 'آماده نیست'].includes(r.gradeText));
+  const fx2 = buildFixes(r);
+  assert.equal(fx2.find(f => f.id === 'jsonld').title, 'اطلاعات schema.org کسب‌وکار را اضافه کنید');
+  assert.ok(fx2.find(f => f.id === 'jsonld').code.includes('"addressCountry": "AF"'));
+});
+
+test('US sites unchanged: US phone format, $ prices, US country', () => {
+  const r = run(fx('poor-restaurant.html'), 'https://kabul.example/');
+  assert.equal(r.country, 'US');
+  assert.match(r.checks.find(c => c.id === 'contact').detail, /\(510\) 555-0142/);
+  assert.match(r.checks.find(c => c.id === 'prices').detail, /\$18\.99/);
+});

@@ -1,4 +1,6 @@
 // Pure analysis logic — no network, no Workers APIs, so it runs in Node tests too.
+import { normalizeDigits, findPrices, findPhone, findAddress, hasHours, KIND_WORDS, detectCountry } from './intl.js';
+import { LABEL, WHY, DETAIL, GRADE, WARN, pickLang } from './i18n.js';
 
 export const AI_BOTS = [
   'GPTBot', 'OAI-SearchBot', 'ChatGPT-User',
@@ -127,34 +129,18 @@ const typesOf = (n) => [].concat(n['@type'] || []).map(String);
 const hasType = (nodes, list) => nodes.some(n => typesOf(n).some(t => list.includes(t)));
 
 // ---------- text signals ----------
-const PRICE_RE = /(?:\$|USD\s?)\s?\d{1,5}(?:[.,]\d{2})?/g;
-const TIME_RE = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)/i;
-const DAY_RE = /\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(day|sday|nesday|rsday|urday)?\b/i;
-const PHONE_RE = /\(?\b\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/;
-const STREET = '(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Ct|Court|Pkwy|Parkway|Hwy|Highway|Pl|Place|Plaza)';
-const CITY_ADDRESS_RE = new RegExp('\\b(?:\\d{1,6}\\s+)?[A-Z][A-Za-z.\'-]*(?:\\s[A-Z][A-Za-z.\'-]*){0,3}\\s' + STREET + '\\b\\.?(?:\\s*(?:#|Ste\\.?|Suite|Unit)\\s*\\w+)?,\\s*[A-Z][A-Za-z ]+,\\s*[A-Z]{2}\\b(?:\\s+\\d{5})?');
-const ADDRESS_RE = /\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s){0,5}(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Ct|Court|Pkwy|Parkway|Hwy|Highway|Pl|Place|Plaza)\b\.?/i;
-
-export function detectSignals(html, text) {
-  const prices = text.match(PRICE_RE) || [];
-  const telLink = html.match(/href=["']tel:([^"']+)["']/i);
-  let phone = (text.match(PHONE_RE) || [''])[0] || (telLink ? decodeURIComponent(telLink[1]) : '');
-  const digits = phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
-  if (digits.length === 10 && !/[()\-.\s]/.test(phone)) phone = `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
-  const address = (text.match(CITY_ADDRESS_RE) || text.match(ADDRESS_RE) || [''])[0];
-  const hasHours = DAY_RE.test(text) && TIME_RE.test(text) || /open\s*24\s*hours/i.test(text);
-  const words = text.split(/\s+/).filter(Boolean).length;
+export function detectSignals(html, rawText) {
+  const text = normalizeDigits(rawText);
+  const phone = findPhone(html, text);
+  const address = findAddress(text);
+  const words = rawText.split(/\s+/).filter(Boolean).length;
   const lower = text.toLowerCase();
   // Need at least 3 different signs before guessing a type, so one stray word doesn't decide it.
-  const hits = (words) => new Set(words.filter(w => lower.includes(w))).size;
-  const scores = {
-    restaurant: hits(['menu', 'restaurant', 'kabob', 'kebab', 'dine-in', 'dine in', 'takeout', 'take-out', 'catering', 'cuisine', 'appetizer', 'entree', 'order online', 'burrito', 'pizza', 'lunch', 'dinner', 'breakfast', 'coffee', 'cafe', 'café', 'espresso', 'latte', 'bakery', 'drinks', 'beverages', 'food']),
-    service: hits(['solar', 'installation', 'installer', 'contractor', 'licensed', 'free quote', 'free estimate', 'get a quote', 'plumbing', 'plumber', 'electrician', 'roofing', 'hvac', 'remodel', 'repair services', 'service area', 'we serve', 'proudly serving', 'serving ', 'locksmith', 'lockout', 'rekey', 'key replacement', '24/7', 'emergency service', 'mobile service', 'towing', 'auto repair', 'cleaning service', 'pest control', 'landscaping', 'make appointment', 'book an appointment']),
-    store: hits(['add to cart', 'shop now', 'in stock', 'our products', 'buy now', 'grocery', 'our store', 'store hours', 'free shipping', 'checkout']),
-  };
+  const hits = (list) => new Set(list.filter(w => lower.includes(w))).size;
+  const scores = { restaurant: hits(KIND_WORDS.restaurant), service: hits(KIND_WORDS.service), store: hits(KIND_WORDS.store) };
   let kind = 'business', best = 2;
   for (const k of ['restaurant', 'service', 'store']) if (scores[k] > best) { kind = k; best = scores[k]; }
-  return { prices: [...new Set(prices.map(p => p.replace(/\s+/g, "")))].slice(0, 10), phone: phone.trim(), address: address.replace(/\s+/g, ' ').trim(), hasHours, words, kind };
+  return { prices: findPrices(text), phone, address, hasHours: hasHours(text), words, kind };
 }
 
 // ---------- main ----------
@@ -166,13 +152,17 @@ export function detectSignals(html, text) {
  * @param {string|null} input.robots     robots.txt body or null
  * @param {string|null} input.llms       llms.txt body or null
  * @param {boolean} input.sitemap        sitemap.xml reachable
- * @param {string} [input.kindHint]      'restaurant' | 'store' | 'auto'
+ * @param {string} [input.kindHint]      'restaurant' | 'store' | 'service' | 'auto'
+ * @param {string} [input.lang]          'en' | 'fa' (Dari) — language of the report text
  */
 export function analyze(input) {
   const { url, status, html = '', robots, llms, sitemap, kindHint } = input;
+  const lang = pickLang(input.lang);
+  const L = LABEL[lang], W = WHY[lang], D = DETAIL[lang];
   const checks = [];
-  const add = (id, label, weight, score, detail, why) =>
-    checks.push({ id, label, weight, earned: Math.round(weight * score), status: score >= 1 ? 'pass' : score > 0 ? 'warn' : 'fail', detail, why });
+  const add = (id, labelKey, weight, score, detailKey, params = {}, whyKey = id) =>
+    checks.push({ id, label: L[labelKey], weight, earned: Math.round(weight * score), status: score >= 1 ? 'pass' : score > 0 ? 'warn' : 'fail',
+      detail: D[detailKey](params) + (params.extra || ''), why: W[whyKey] });
 
   if (!status || status >= 400 || !html) {
     return { url, notFound: true, score: null, grade: null, kind: 'business', checks: [],
@@ -181,8 +171,9 @@ export function analyze(input) {
   }
 
   const meta = extractMeta(html);
-  const text = extractText(html);
-  const signals = detectSignals(html, text);
+  const rawText = extractText(html);
+  const text = normalizeDigits(rawText);
+  const signals = detectSignals(html, rawText);
   const schema = extractJsonLd(html);
   const nodes = schema.nodes;
   const kind = kindHint && kindHint !== 'auto' ? kindHint :
@@ -190,22 +181,18 @@ export function analyze(input) {
     hasType(nodes, SERVICE_TYPES) ? 'service' :
     hasType(nodes, ['Store', 'GroceryStore', 'OnlineStore', 'Product']) ? 'store' : signals.kind;
 
-  add('reachable', 'Site loads over HTTPS', 10, url.startsWith('https://') ? 1 : 0.5,
-    url.startsWith('https://') ? 'The page loads and uses HTTPS.' : 'The page loads, but not over HTTPS.',
-    'Agents skip or distrust sites that fail to load or are not secure.');
+  const https = url.startsWith('https://');
+  add('reachable', 'reachable', 10, https ? 1 : 0.5, https ? 'https_ok' : 'https_no');
 
   // robots
   const { groups, sitemaps } = parseRobots(robots || '');
   const blocked = AI_BOTS.filter(b => botBlocked(groups, b));
-  add('ai_bots', 'AI agents are allowed in', 10, blocked.length === 0 ? 1 : blocked.length < AI_BOTS.length ? 0.5 : 0,
-    blocked.length ? `robots.txt blocks: ${blocked.join(', ')}.` : robots ? 'robots.txt lets AI agents read the site.' : 'No robots.txt — agents are allowed by default.',
-    'robots.txt tells bots like ChatGPT, Claude and Perplexity whether they may read your site.');
+  add('ai_bots', 'ai_bots', 10, blocked.length === 0 ? 1 : blocked.length < AI_BOTS.length ? 0.5 : 0,
+    blocked.length ? 'bots_blocked' : robots ? 'bots_ok' : 'bots_none', { bots: blocked.join(', ') });
 
   // readable without JS
   const words = signals.words;
-  add('readable', 'Content readable without JavaScript', 12, words >= 100 ? 1 : words >= 30 ? 0.5 : 0,
-    `About ${words} words of text are in the page HTML.` + (words < 30 ? ' The site likely builds its content with JavaScript, which many agents do not run.' : ''),
-    'Many AI agents read only the raw HTML. If your menu or products appear only after JavaScript runs, they see an empty page.');
+  add('readable', 'readable', 12, words >= 100 ? 1 : words >= 30 ? 0.5 : 0, 'words', { n: words });
 
   // schema business
   const allTypes = [...new Set(nodes.flatMap(typesOf))];
@@ -214,88 +201,75 @@ export function analyze(input) {
   const bizNode = bizNodes.find(n => !typesOf(n).every(t => t === 'Organization')) || bizNodes[0];
   const onlyOrg = !!bizNode && typesOf(bizNode).every(t => t === 'Organization');
   const locations = bizNodes.filter(n => n.address && !typesOf(n).every(t => t === 'Organization')).length;
-  add('schema_business', 'Business described with schema.org', 15,
-    bizNode ? (onlyOrg ? 0.5 : 1) : bizMicro.length ? 0.5 : 0,
-    bizNode ? (onlyOrg ? `Only a generic "Organization" is described — it doesn't say this is a ${kind === 'restaurant' ? 'Restaurant' : kind === 'store' ? 'Store' : 'local business'}, or give its address and hours.` :
-      `Found ${[...new Set(typesOf(bizNode))].join('/')} data${locations > 1 ? ` for ${locations} locations` : ''}.`) :
-      bizMicro.length ? `Only microdata found (${bizMicro.join(', ')}). JSON-LD is preferred.` :
-        ((allTypes.length || schema.microdata.length) ? `Found schema.org data (${[...new Set([...allTypes, ...schema.microdata])].slice(0, 6).join(', ')}), but nothing that says what kind of business this is.` : 'No schema.org business data found.') +
-        (schema.errors.length ? ' ' + schema.errors[0] + '.' : ''),
-    'schema.org JSON-LD is the standard "label" that tells machines exactly what your business is, where it is, and what it sells.');
+  const badJson = schema.errors.length ? D.bad_json() : '';
+  if (bizNode) add('schema_business', 'schema_business', 15, onlyOrg ? 0.5 : 1, onlyOrg ? 'biz_org' : 'biz_found',
+    { kind, types: [...new Set(typesOf(bizNode))].join('/'), locations });
+  else if (bizMicro.length) add('schema_business', 'schema_business', 15, 0.5, 'biz_micro', { types: bizMicro.join(', ') });
+  else if (allTypes.length || schema.microdata.length) add('schema_business', 'schema_business', 15, 0, 'biz_other',
+    { types: [...new Set([...allTypes, ...schema.microdata])].slice(0, 6).join(', '), extra: badJson });
+  else add('schema_business', 'schema_business', 15, 0, 'biz_none', { extra: badJson });
 
   // hours
   const hoursInSchema = nodes.some(n => n.openingHours || n.openingHoursSpecification);
-  add('hours', 'Opening hours are machine-readable', 10, hoursInSchema ? 1 : signals.hasHours ? 0.5 : 0,
-    hoursInSchema ? 'Opening hours are in structured data.' : signals.hasHours ? 'Hours appear as text, but not in structured data.' : 'No opening hours found.',
-    'When someone asks an AI "is it open now?", the agent needs hours it can parse.');
+  add('hours', 'hours', 10, hoursInSchema ? 1 : signals.hasHours ? 0.5 : 0,
+    hoursInSchema ? 'hours_schema' : signals.hasHours ? 'hours_text' : 'hours_none');
 
   // contact
   const sAddr = nodes.some(n => n.address);
   const sTel = nodes.some(n => n.telephone);
-  const contactScore = (sAddr && sTel) ? 1 : (sAddr || sTel || signals.phone || signals.address) ? 0.5 : 0;
-  add('contact', 'Address and phone are machine-readable', 8, contactScore,
-    sAddr && sTel ? 'Address and phone are in structured data.' :
-      [signals.phone && `phone ${signals.phone}`, signals.address && `address "${signals.address}"`].filter(Boolean).join(' and ')
-        ? `Found ${[signals.phone && `phone ${signals.phone}`, signals.address && `address "${signals.address}"`].filter(Boolean).join(' and ')} in text, but not fully in structured data.`
-        : 'No address or phone number found.',
-    'Agents booking, ordering or giving directions need your exact address and phone.');
+  const anyText = signals.phone || signals.address;
+  add('contact', 'contact', 8, (sAddr && sTel) ? 1 : (sAddr || sTel || anyText) ? 0.5 : 0,
+    sAddr && sTel ? 'contact_schema' : anyText ? 'contact_text' : (sAddr || sTel) ? 'contact_text' : 'contact_none',
+    { phone: signals.phone, address: signals.address });
 
   if (kind === 'service') {
     // Service businesses (solar, plumbing, repair…) usually quote instead of listing prices.
     const svcInSchema = nodes.some(n => n.makesOffer || n.hasOfferCatalog || typesOf(n).some(t => ['Service', 'OfferCatalog'].includes(t)));
-    const svcInText = /\b(our services|services|we offer|installation|repair|maintenance|consultation)\b/i.test(text);
-    add('services', 'Services are listed', 7, svcInSchema ? 1 : svcInText ? 0.5 : 0,
-      svcInSchema ? 'Services are in structured data.' : svcInText ? 'Services are described in text, but not in structured data.' : 'No list of services found.',
-      'When someone asks an AI "who installs solar panels near me?", it needs to see exactly which services you offer.');
+    const svcInText = /\b(our services|services|we offer|installation|repair|maintenance|consultation|leistungen|dienstleistungen|prestations|servicios|servizi|diensten|tjänster)\b|خدمات|نصب|ترمیم/i.test(text);
+    add('services', 'services', 7, svcInSchema ? 1 : svcInText ? 0.5 : 0, svcInSchema ? 'svc_schema' : svcInText ? 'svc_text' : 'svc_none');
     const areaInSchema = nodes.some(n => n.areaServed || n.serviceArea);
-    const areaInText = /\b(serving|we serve|service area|areas we serve|proudly serving)\b/i.test(text);
-    add('service_area', 'Service area is clear', 5, areaInSchema ? 1 : areaInText ? 0.5 : 0,
-      areaInSchema ? 'Service area is in structured data.' : areaInText ? 'Service area is mentioned in text, but not in structured data.' : 'No service area (cities you work in) found.',
-      'AI agents match businesses to the customer\'s city. If your cities are not listed, you will not be recommended there.');
+    const areaInText = /\b(serving|we serve|service area|areas we serve|proudly serving|einzugsgebiet|wir sind (?:in|für)|zone d'intervention|nous intervenons|zona de servicio|zona di servizio|werkgebied)\b|در شهرهای|منطقهٔ کار|ساحهٔ کار/i.test(text);
+    add('service_area', 'service_area', 5, areaInSchema ? 1 : areaInText ? 0.5 : 0, areaInSchema ? 'area_schema' : areaInText ? 'area_text' : 'area_none');
   } else {
-  // prices / products / menu
-  const offerNode = nodes.some(n => typesOf(n).some(t => ['Offer', 'AggregateOffer', 'Menu', 'MenuItem', 'MenuSection'].includes(t)) || n.offers || n.hasMenu || n.menu);
-  const priceInSchema = nodes.some(n => n.price != null || n.lowPrice != null);
-  const menuLink = /href=["'][^"']*\b(menu|products|shop)\b/i.test(html);
-  const pScore = priceInSchema ? 1 : (offerNode || signals.prices.length || menuLink) ? 0.5 : 0;
-  add('prices', kind === 'restaurant' ? 'Menu and prices are readable' : 'Products and prices are readable', 12, pScore,
-    pScore === 1 ? 'Products/menu with prices are in structured data.' :
-      signals.prices.length ? `Prices appear in text (${signals.prices.slice(0, 3).join(', ')}), but not in structured data.` :
-        offerNode ? 'Products/menu found in structured data, but no prices.' :
-        menuLink ? `There is a ${kind === 'restaurant' ? 'menu' : 'products'} page, but no prices in this page or its structured data ("$$" is not a price).` : 'No prices found in the page HTML.',
-    'Shopping agents compare prices. If they cannot find yours, they recommend a competitor.');
+    // prices / products / menu
+    const offerNode = nodes.some(n => typesOf(n).some(t => ['Offer', 'AggregateOffer', 'Menu', 'MenuItem', 'MenuSection'].includes(t)) || n.offers || n.hasMenu || n.menu);
+    const priceInSchema = nodes.some(n => n.price != null || n.lowPrice != null);
+    const menuLink = /href=["'][^"']*\b(menu|products|shop|speisekarte|carte|carta|menukaart|meny)\b/i.test(html);
+    const pScore = priceInSchema ? 1 : (offerNode || signals.prices.length || menuLink) ? 0.5 : 0;
+    add('prices', kind === 'restaurant' ? 'prices_restaurant' : 'prices', 12, pScore,
+      pScore === 1 ? 'price_schema' : signals.prices.length ? 'price_text' : offerNode ? 'price_noprice' : menuLink ? 'price_menulink' : 'price_none',
+      { prices: signals.prices.slice(0, 3).join(', '), kind }, 'prices');
   }
 
-  add('llms_txt', 'llms.txt file', 8, llms ? 1 : 0,
-    llms ? `llms.txt found (${llms.length} characters).` : 'No /llms.txt file.',
-    'llms.txt is a short plain-text summary of your business written for AI models — a new, growing standard.');
+  add('llms_txt', 'llms_txt', 8, llms ? 1 : 0, llms ? 'llms_ok' : 'llms_none', { n: llms ? llms.length : 0 });
 
   const hasSitemap = sitemap || sitemaps.length > 0;
-  add('sitemap', 'Sitemap', 5, hasSitemap ? 1 : 0,
-    hasSitemap ? 'A sitemap was found.' : 'No sitemap.xml found.',
-    'A sitemap lists every page so agents do not miss your menu or product pages.');
+  add('sitemap', 'sitemap', 5, hasSitemap ? 1 : 0, hasSitemap ? 'sitemap_ok' : 'sitemap_none');
 
-  const metaScore = (meta.title ? 0.5 : 0) + (meta.description ? 0.5 : 0);
-  add('meta', 'Title and description', 5, metaScore,
-    `Title: ${meta.title ? `"${meta.title.slice(0, 70)}"` : 'missing'}. Description: ${meta.description ? 'present' : 'missing'}.`,
-    'The title and description are the first summary any agent reads.');
+  add('meta', 'meta', 5, (meta.title ? 0.5 : 0) + (meta.description ? 0.5 : 0), 'meta',
+    { title: meta.title ? meta.title.slice(0, 70) : '', desc: !!meta.description });
 
   const ogKeys = Object.keys(meta.og);
   const ogFull = meta.og['og:title'] && meta.og['og:image'];
-  add('open_graph', 'Open Graph tags', 5, ogFull ? 1 : ogKeys.length ? 0.5 : 0,
-    ogKeys.length ? `Found ${ogKeys.join(', ')}.` + (meta.og['og:image'] ? '' : ' Missing og:image (the photo shown when your link is shared).') : 'No Open Graph tags.',
-    'Open Graph tags give a clean name, image and summary when your link is shared or previewed.');
+  add('open_graph', 'open_graph', 5, ogFull ? 1 : ogKeys.length ? 0.5 : 0, ogKeys.length ? 'og' : 'og_none',
+    { keys: ogKeys.join(', '), image: !!meta.og['og:image'] });
 
   // Not scored: things a person would notice that make the page look abandoned or wrong to an AI.
+  const WR = WARN[lang];
   const warnings = [];
   const lorem = (text.match(/lorem ipsum/gi) || []).length;
-  if (lorem) warnings.push(`Leftover template text: "Lorem ipsum" appears ${lorem} time${lorem > 1 ? 's' : ''}. Replace it with real content — AI agents may repeat it or treat the site as unfinished.`);
-  if (/\b(covid|coronavirus|face coverings?|masks? (are )?(still )?required|social distancing|indoor dining (is )?(now )?(re)?open|100% capacity)\b/i.test(text))
-    warnings.push('Outdated notice: the page still mentions COVID rules (masks, capacity, indoor dining). AI agents may tell customers this is current — remove it.');
+  if (lorem) warnings.push(WR.lorem({ n: lorem }));
+  if (/\b(covid|coronavirus|face coverings?|masks? (are )?(still )?required|social distancing|indoor dining (is )?(now )?(re)?open|100% capacity|maskenpflicht|masque obligatoire|mascarilla obligatoria|mascherina obbligatoria)\b|کرونا|کووید/i.test(text))
+    warnings.push(WR.covid());
   const yr = text.match(/(?:©|copyright)\s*(?:©\s*)?(20\d\d)(?!\s*[-–]\s*20)/i);
-  if (yr && +yr[1] <= new Date().getUTCFullYear() - 3) warnings.push(`The copyright year is ${yr[1]}, which makes the site look unmaintained. Update it.`);
-  const res = finish(url, checks, { kind, meta, signals, schema: { nodes }, biz: bizNode || null });
+  if (yr && +yr[1] <= new Date().getUTCFullYear() - 3) warnings.push(WR.copyright({ year: yr[1] }));
+
+  const country = detectCountry({ url, lang: meta.lang, phone: signals.phone });
+  const res = finish(url, checks, { kind, meta, signals, schema: { nodes }, biz: bizNode || null, country });
   res.warnings = warnings;
+  res.country = country;
+  res.lang = lang;
+  res.gradeText = GRADE[lang][res.grade];
   return res;
 }
 

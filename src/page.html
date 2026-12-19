@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap">
 <title>AI-Ready Check — can AI shopping agents read your website?</title>
 <meta name="description" content="Free check for shops and restaurants: can ChatGPT, Claude, Perplexity and Google's AI read your prices, hours and products? Get a score and copy-paste fixes.">
 <meta property="og:title" content="AI-Ready Check">
@@ -76,34 +77,42 @@
   .ns-tip { display: none; margin-top: 6px; font-size: 14px; color: var(--fail); }
   .ns-tip a { color: var(--accent); }
   #nsSummary { font-size: 18px; font-weight: 700; margin: 16px 0 0; }
+  .langbar { display: flex; justify-content: flex-end; margin: -20px 0 16px; }
+  .langbar button { background: #e7f1ed; color: var(--accent); padding: 6px 14px; font-size: 14px; }
+  [dir=rtl] body, [dir=rtl] input, [dir=rtl] select, [dir=rtl] textarea, [dir=rtl] button { font-family: Vazirmatn, Tahoma, system-ui, sans-serif; }
+  [dir=rtl] .copy { float: left; }
+  [dir=rtl] .examples button { margin: 4px 0 0 4px; }
+  [dir=rtl] .langbar { justify-content: flex-start; }
+  pre, code, .site { direction: ltr; text-align: left; unicode-bidi: plaintext; }
   footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
   @media (max-width: 560px) { .summary { flex-direction: column; text-align: center; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>Can AI shopping agents read your website?</h1>
-  <p class="lede">People now ask ChatGPT, Claude and Perplexity "where can I buy…" or "which restaurant is open now?" Enter your shop, restaurant or service business website to see what those agents can find — and get the code to fix what they can't.</p>
+  <div class="langbar"><button type="button" id="langBtn" lang="fa">دری</button></div>
+  <h1 data-i18n="h1">Can AI shopping agents read your website?</h1>
+  <p class="lede" data-i18n="lede">People now ask ChatGPT, Claude and Perplexity "where can I buy…" or "which restaurant is open now?" Enter your shop, restaurant or service business website to see what those agents can find — and get the code to fix what they can't.</p>
 
   <form id="f">
-    <input type="text" id="url" placeholder="Type your website address" autocomplete="url" required aria-label="Website address">
+    <input type="text" id="url" placeholder="Type your website address" data-i18n-ph="ph_url" autocomplete="url" required aria-label="Website address">
     <select id="kind" aria-label="Business type">
-      <option value="auto">Detect type</option>
-      <option value="restaurant">Restaurant</option>
-      <option value="store">Shop / store</option>
-      <option value="service">Service (solar, repair…)</option>
+      <option value="auto" data-i18n="k_auto">Detect type</option>
+      <option value="restaurant" data-i18n="k_rest">Restaurant</option>
+      <option value="store" data-i18n="k_store">Shop / store</option>
+      <option value="service" data-i18n="k_svc">Service (solar, repair…)</option>
     </select>
-    <button id="go">Check my site</button>
+    <button id="go" data-i18n="go">Check my site</button>
   </form>
-  <p class="hint">Free. Checks prices, hours, products, schema.org data, llms.txt and AI-bot access. Takes about 10 seconds.</p>
-  <div class="examples">No account, no sign-up. See a sample report in one click:
+  <p class="hint" data-i18n="hint">Free. Checks prices, hours, products, schema.org data, llms.txt and AI-bot access. Works for sites in the US, Europe and Afghanistan (English, European languages and Dari). Takes about 10 seconds.</p>
+  <div class="examples"><span data-i18n="ex_intro">No account, no sign-up. See a sample report in one click:</span>
     <div>
-      <button type="button" class="ex" data-url="chipotle.com" data-kind="restaurant">🌯 Restaurant</button>
-      <button type="button" class="ex" data-url="sunrun.com" data-kind="service">☀️ Solar company</button>
-      <button type="button" class="ex" data-url="starbucks.com" data-kind="restaurant">☕ Coffee shop</button>
+      <button type="button" class="ex" data-url="chipotle.com" data-kind="restaurant" data-i18n="ex_rest">🌯 Restaurant</button>
+      <button type="button" class="ex" data-url="sunrun.com" data-kind="service" data-i18n="ex_solar">☀️ Solar company</button>
+      <button type="button" class="ex" data-url="starbucks.com" data-kind="restaurant" data-i18n="ex_cafe">☕ Coffee shop</button>
     </div>
   </div>
-  <button type="button" class="nosite-link" id="nositeBtn">No website? Check your business here →</button>
+  <button type="button" class="nosite-link" id="nositeBtn" data-i18n="nosite">No website? Check your business here →</button>
   <div class="err" id="err" role="alert"></div>
 
   <section id="result" aria-live="polite">
@@ -117,51 +126,51 @@
     </div>
 
     <div id="warns"></div>
-    <h2>What AI agents see</h2>
+    <h2 data-i18n="see">What AI agents see</h2>
     <div id="checks"></div>
 
-    <h2 id="fixesTitle">Copy-paste fixes</h2>
-    <div class="warnbox" id="rmWarn">⚠️ Before pasting: replace every <span class="rm">REPLACE_ME</span> with your real information, or delete that line. Never publish code that still says REPLACE_ME.</div>
+    <h2 id="fixesTitle" data-i18n="fixes">Copy-paste fixes</h2>
+    <div class="warnbox" id="rmWarn" data-i18n="rmwarn">⚠️ Before pasting: replace every <span class="rm">REPLACE_ME</span> with your real information, or delete that line. Never publish code that still says REPLACE_ME.</div>
     <div id="fixes"></div>
 
     <div class="cta" id="cta">
-      <h2>Want us to fix this for you?</h2>
-      <p>Team Aina (تیم آینه) can add all of this to your website for you — in English or Dari.</p>
-      <a class="btn" id="ctaLink" href="#" target="_blank" rel="noopener" style="display:none">Message Team Aina</a>
+      <h2 data-i18n="cta_h">Want us to fix this for you?</h2>
+      <p data-i18n="cta_p">Team Aina (تیم آینه) can add all of this to your website for you — in English or Dari.</p>
+      <a class="btn" id="ctaLink" href="#" target="_blank" rel="noopener" style="display:none" data-i18n="cta_msg">Message Team Aina</a>
       <div id="ctaForm" style="margin-top:12px">
-        <input id="leadName" placeholder="Your name and business">
-        <input id="leadContact" placeholder="Phone or email">
-        <div class="btns"><button type="button" id="leadSend">Contact me</button></div>
+        <input id="leadName" placeholder="Your name and business" data-i18n-ph="ph_name">
+        <input id="leadContact" placeholder="Phone or email" data-i18n-ph="ph_contact">
+        <div class="btns"><button type="button" id="leadSend" data-i18n="contactme">Contact me</button></div>
         <p id="leadOk" style="margin:10px 0 0"></p>
       </div>
     </div>
 
-    <h2>Was this useful?</h2>
+    <h2 data-i18n="useful">Was this useful?</h2>
     <div class="fb">
       <div class="row">
-        <button type="button" data-h="true">👍 Yes</button>
-        <button type="button" data-h="false">👎 Not really</button>
+        <button type="button" data-h="true" data-i18n="yes">👍 Yes</button>
+        <button type="button" data-h="false" data-i18n="no">👎 Not really</button>
       </div>
-      <textarea id="fbMsg" rows="3" placeholder="What was confusing, or what should it check next?"></textarea>
-      <input id="fbContact" placeholder="Email or phone (optional — if you'd like help applying the fixes)">
-      <button type="button" id="fbSend">Send feedback</button>
+      <textarea id="fbMsg" rows="3" placeholder="What was confusing, or what should it check next?" data-i18n-ph="ph_fb"></textarea>
+      <input id="fbContact" placeholder="Email or phone (optional — if you'd like help applying the fixes)" data-i18n-ph="ph_fbc">
+      <button type="button" id="fbSend" data-i18n="sendfb">Send feedback</button>
       <span class="hint" id="fbOk"></span>
     </div>
   </section>
 
   <section id="nosite" aria-live="polite">
-    <h2 style="margin-top:0">No website? Here is where AI agents look instead</h2>
-    <p class="hint" style="margin:0 0 14px">Without a website, ChatGPT, Claude and Google's AI only know what these listings say about you. Answer Yes or No for each.</p>
+    <h2 style="margin-top:0" data-i18n="ns_h">No website? Here is where AI agents look instead</h2>
+    <p class="hint" style="margin:0 0 14px" data-i18n="ns_p">Without a website, ChatGPT, Claude and Google's AI only know what these listings say about you. Answer Yes or No for each.</p>
     <div id="nsList"></div>
     <p id="nsSummary"></p>
 
     <div class="cta">
-      <h2>Get a simple website that AI can read</h2>
-      <p>Without a website, most AI agents will not recommend your business. Team Aina (تیم آینه) builds a simple website with your hours, prices and contact info — set up so AI agents can read it. English or Dari.</p>
-      <input id="nsName" placeholder="Your name and business">
-      <input id="nsCity" placeholder="City">
-      <input id="nsContact" placeholder="Phone or email">
-      <div class="btns"><button type="button" id="nsSend">Contact me</button></div>
+      <h2 data-i18n="ns_cta_h">Get a simple website that AI can read</h2>
+      <p data-i18n="ns_cta_p">Without a website, most AI agents will not recommend your business. Team Aina (تیم آینه) builds a simple website with your hours, prices and contact info — set up so AI agents can read it. English or Dari.</p>
+      <input id="nsName" placeholder="Your name and business" data-i18n-ph="ph_name">
+      <input id="nsCity" placeholder="City" data-i18n-ph="ph_city">
+      <input id="nsContact" placeholder="Phone or email" data-i18n-ph="ph_contact">
+      <div class="btns"><button type="button" id="nsSend" data-i18n="contactme">Contact me</button></div>
       <p id="nsOk" style="margin:10px 0 0"></p>
     </div>
   </section>
@@ -173,6 +182,80 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var last = null, helpful = null;
+
+  // ---- Language (English / Dari) ----
+  var FA = {
+    h1: 'آیا ربات‌های خرید هوش مصنوعی سایت شما را خوانده می‌توانند؟',
+    lede: 'امروز مردم از ChatGPT، Claude و Perplexity می‌پرسند «از کجا بخرم…» یا «کدام رستورانت الان باز است؟». آدرس سایت دکان، رستورانت یا کسب‌وکار خدماتی خود را بنویسید تا ببینید این ربات‌ها چه چیزهایی را پیدا می‌کنند، و کد اصلاح آن چیزهایی را که پیدا نمی‌کنند بگیرید.',
+    ph_url: 'آدرس سایت خود را بنویسید',
+    k_auto: 'تشخیص خودکار نوع', k_rest: 'رستورانت', k_store: 'دکان / فروشگاه', k_svc: 'خدمات (سولر، ترمیم…)',
+    go: 'سایتم را چک کن',
+    hint: 'رایگان. قیمت‌ها، ساعت کار، اجناس، schema.org، llms.txt و اجازهٔ ربات‌ها را چک می‌کند. برای سایت‌های امریکا، اروپا و افغانستان (انگلیسی، زبان‌های اروپایی و دری) کار می‌کند. حدود ۱۰ ثانیه وقت می‌گیرد.',
+    ex_intro: 'بدون حساب و ثبت‌نام. با یک کلیک یک گزارش نمونه ببینید:',
+    ex_rest: '🌯 رستورانت', ex_solar: '☀️ شرکت سولر', ex_cafe: '☕ کافی‌شاپ',
+    nosite: 'سایت ندارید؟ کسب‌وکار خود را این‌جا چک کنید ←',
+    see: 'ربات‌های هوش مصنوعی چه می‌بینند',
+    fixes: 'کدهای اصلاح برای کاپی',
+    rmwarn: '⚠️ پیش از گذاشتن در سایت: هر <span class="rm">REPLACE_ME</span> را با اطلاعات واقعی خود عوض کنید، یا آن خط را پاک کنید. هیچ‌وقت کدی را که هنوز REPLACE_ME دارد منتشر نکنید.',
+    cta_h: 'می‌خواهید این‌ها را برای شما درست کنیم؟',
+    cta_p: 'تیم آینه (Team Aina) همهٔ این‌ها را به سایت شما اضافه می‌کند؛ به دری یا انگلیسی.',
+    cta_msg: 'به تیم آینه پیام بفرستید',
+    ph_name: 'نام شما و کسب‌وکارتان', ph_contact: 'تلفن یا ایمیل', ph_city: 'شهر',
+    contactme: 'با من تماس بگیرید',
+    useful: 'مفید بود؟', yes: '👍 بلی', no: '👎 نه زیاد',
+    ph_fb: 'چه چیزی گنگ بود، یا بعد از این چه چیزی را چک کند؟',
+    ph_fbc: 'ایمیل یا تلفن (اختیاری؛ اگر برای اصلاح کمک می‌خواهید)',
+    sendfb: 'فرستادن نظر',
+    ns_h: 'سایت ندارید؟ ربات‌های هوش مصنوعی این‌جاها را نگاه می‌کنند',
+    ns_p: 'بدون سایت، ChatGPT، Claude و هوش مصنوعی Google فقط همان چیزی را می‌دانند که این لیست‌ها دربارهٔ شما می‌گویند. برای هر کدام «بلی» یا «نخیر» را بزنید.',
+    ns_cta_h: 'یک سایت ساده بگیرید که هوش مصنوعی خوانده بتواند',
+    ns_cta_p: 'بدون سایت، بیشتر ربات‌های هوش مصنوعی کسب‌وکار شما را معرفی نمی‌کنند. تیم آینه یک سایت ساده با ساعت کار، قیمت‌ها و راه تماس شما می‌سازد، طوری که ربات‌ها آن را بخوانند. به دری یا انگلیسی.',
+    // dynamic
+    checking: 'در حال چک…', forai: ' برای ربات‌های هوش مصنوعی', allgood: 'عالی است؛ ربات‌ها همه چیزهایی را که چک کردیم خوانده می‌توانند.',
+    tofix: function (n) { return fa(n) + ' چیز باید درست شود. کدهای پایین با اطلاعاتی که از سایت شما پیدا کردیم پر شده است.'; },
+    why: 'چرا مهم است', copy: 'کاپی', copied: 'کاپی شد', wrong: 'مشکلی پیش آمد. دوباره امتحان کنید.',
+    thanks: ' تشکر!', needc: 'لطفاً شمارهٔ تلفن یا ایمیل را بنویسید.', leadok: 'تشکر! تیم آینه به زودی با شما تماس می‌گیرد.', notsent: 'متأسفانه فرستاده نشد. دوباره امتحان کنید.',
+    nsdone: function (y, t) { return fa(y) + ' از ' + fa(t) + ' انجام شده. ' + (y === t ? 'لیست‌های شما خوب است؛ قدم بعدی یک سایت است تا بیشتر معرفی شوید.' : 'موارد سرخ بالا را درست کنید؛ هر کدام حدود ۱۰ دقیقه وقت می‌گیرد و رایگان است.'); },
+    yesb: 'بلی', nob: 'نخیر'
+  };
+  var EN = {
+    checking: 'Checking…', forai: ' for AI agents', allgood: 'Great — AI agents can read everything we checked.',
+    tofix: function (n) { return n + ' thing' + (n > 1 ? 's' : '') + ' to fix. The code below is prefilled with what we found on your site.'; },
+    why: 'Why it matters', copy: 'Copy', copied: 'Copied', wrong: 'Something went wrong. Please try again.',
+    thanks: ' Thank you!', needc: 'Please add a phone number or email.', leadok: 'Thank you! Team Aina will contact you soon.', notsent: 'Sorry, that did not send. Please try again.',
+    nsdone: function (y, t) { return y + ' of ' + t + ' done. ' + (y === t ? 'Good listings — a website is the next step to be recommended more.' : 'Fix the red items above — each one takes about 10 minutes and is free.'); },
+    yesb: 'Yes', nob: 'No'
+  };
+  function fa(n) { return String(n).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); }
+  var lang = 'en';
+  try { lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('arc-lang') || 'en'; } catch (e) {}
+  if (lang !== 'fa') lang = 'en';
+  function T(k) { return (lang === 'fa' ? FA : EN)[k]; }
+  function applyLang() {
+    var root = document.documentElement;
+    root.lang = lang === 'fa' ? 'fa-AF' : 'en';
+    root.dir = lang === 'fa' ? 'rtl' : 'ltr';
+    document.querySelectorAll('[data-i18n]').forEach(function (e) {
+      if (e.dataset.en == null) e.dataset.en = e.innerHTML;
+      var v = lang === 'fa' ? FA[e.dataset.i18n] : null;
+      e.innerHTML = v || e.dataset.en;
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(function (e) {
+      if (e.dataset.enph == null) e.dataset.enph = e.placeholder;
+      e.placeholder = lang === 'fa' ? (FA[e.dataset.i18nPh] || e.dataset.enph) : e.dataset.enph;
+    });
+    $('langBtn').textContent = lang === 'fa' ? 'English' : 'دری';
+    $('langBtn').lang = lang === 'fa' ? 'en' : 'fa';
+    if ($('nosite').style.display === 'block') nsRender();
+  }
+  $('langBtn').addEventListener('click', function () {
+    lang = lang === 'fa' ? 'en' : 'fa';
+    try { localStorage.setItem('arc-lang', lang); } catch (e) {}
+    applyLang();
+    var u = $('url').value.trim();
+    if (last && u) $('f').requestSubmit();   // re-run so the report text is in the new language
+  });
+
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -186,16 +269,16 @@
     var u = $('url').value.trim();
     if (!u) return;
     $('err').textContent = ''; $('nosite').style.display = 'none';
-    $('go').disabled = true; $('go').textContent = 'Checking…';
-    fetch('/api/check?url=' + encodeURIComponent(u) + '&kind=' + $('kind').value)
+    $('go').disabled = true; $('go').textContent = T('checking');
+    fetch('/api/check?url=' + encodeURIComponent(u) + '&kind=' + $('kind').value + '&lang=' + lang)
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (data.error) { $('result').style.display = 'none'; $('err').textContent = data.error; return; }
         render(data);
         history.replaceState(null, '', '?url=' + encodeURIComponent(u));
       })
-      .catch(function () { $('result').style.display = 'none'; $('err').textContent = 'Something went wrong. Please try again.'; })
-      .finally(function () { $('go').disabled = false; $('go').textContent = 'Check my site'; });
+      .catch(function () { $('result').style.display = 'none'; $('err').textContent = T('wrong'); })
+      .finally(function () { $('go').disabled = false; $('go').innerHTML = lang === 'fa' ? FA.go : $('go').dataset.en || 'Check my site'; });
   });
 
   function render(r) {
@@ -204,13 +287,13 @@
     var color = r.score >= 85 ? 'var(--pass)' : r.score >= 55 ? 'var(--warn)' : 'var(--fail)';
     $('ring').style.setProperty('--p', r.score);
     $('ring').style.setProperty('--c', color);
-    $('score').textContent = r.score;
-    $('grade').textContent = r.grade + ' for AI agents';
+    $('score').textContent = lang === 'fa' ? fa(r.score) : r.score;
+    $('grade').textContent = (r.gradeText || r.grade) + T('forai');
     $('site').textContent = r.url;
     var fails = r.checks.filter(function (c) { return c.status !== 'pass'; }).length;
     $('summaryText').textContent = fails === 0
-      ? 'Great — AI agents can read everything we checked.'
-      : fails + ' thing' + (fails > 1 ? 's' : '') + ' to fix. The code below is prefilled with what we found on your site.';
+      ? T('allgood')
+      : T('tofix')(fails);
 
     var wb = $('warns'); wb.innerHTML = '';
     (r.warnings || []).forEach(function (w) { wb.appendChild(el('div', 'warnbox', '⚠️ ' + w)); });
@@ -223,10 +306,10 @@
       var mid = el('div');
       mid.appendChild(el('b', null, c.label));
       mid.appendChild(el('div', 'd', c.detail));
-      var det = el('details'); det.appendChild(el('summary', null, 'Why it matters'));
+      var det = el('details'); det.appendChild(el('summary', null, T('why')));
       det.appendChild(el('div', null, c.why)); mid.appendChild(det);
       row.appendChild(mid);
-      row.appendChild(el('div', 'pts', c.earned + ' / ' + c.weight));
+      row.appendChild(el('div', 'pts', lang === 'fa' ? fa(c.earned) + ' از ' + fa(c.weight) : c.earned + ' / ' + c.weight));
       box.appendChild(row);
     });
 
@@ -236,9 +319,9 @@
     $('cta').style.display = r.fixes.length ? '' : 'none';
     r.fixes.forEach(function (f) {
       var card = el('div', 'fix');
-      var btn = el('button', 'copy', 'Copy'); btn.type = 'button';
+      var btn = el('button', 'copy', T('copy')); btn.type = 'button';
       btn.addEventListener('click', function () {
-        navigator.clipboard.writeText(f.code).then(function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); });
+        navigator.clipboard.writeText(f.code).then(function () { btn.textContent = T('copied'); setTimeout(function () { btn.textContent = T('copy'); }, 1500); });
       });
       card.appendChild(btn);
       card.appendChild(el('h3', null, f.title));
@@ -263,19 +346,19 @@
     fetch('/api/feedback', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ site: last && last.url, helpful: helpful, message: $('fbMsg').value, contact: $('fbContact').value })
-    }).then(function () { $('fbOk').textContent = ' Thank you!'; $('fbMsg').value = ''; });
+    }).then(function () { $('fbOk').textContent = T('thanks'); $('fbMsg').value = ''; });
   });
 
   $('leadSend').addEventListener('click', function () {
     var c = $('leadContact').value.trim();
-    if (!c) { $('leadOk').textContent = 'Please add a phone number or email.'; return; }
+    if (!c) { $('leadOk').textContent = T('needc'); return; }
     fetch('/api/feedback', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ kind: 'lead', site: last && last.url, message: $('leadName').value + ' (score ' + (last && last.score) + ')', contact: c })
     }).then(function (r) {
       if (!r.ok) throw new Error();
-      $('leadOk').textContent = 'Thank you! Team Aina will contact you soon.'; $('leadContact').value = '';
-    }).catch(function () { $('leadOk').textContent = 'Sorry, that did not send. Please try again.'; });
+      $('leadOk').textContent = T('leadok'); $('leadContact').value = '';
+    }).catch(function () { $('leadOk').textContent = T('notsent'); });
   });
   fetch('/api/config').then(function (r) { return r.json(); }).then(function (c) {
     if (c.teamContactUrl) { $('ctaLink').href = c.teamContactUrl; $('ctaLink').style.display = 'inline-block'; }
@@ -290,16 +373,25 @@
     { id: 'apple', q: 'Your business is on Apple Maps', d: 'Used by Siri and iPhone users.', tip: 'Add it free at <a href="https://businessconnect.apple.com" target="_blank" rel="noopener">businessconnect.apple.com</a>.' },
     { id: 'fb', q: 'You have a Facebook or Instagram page with hours and phone', d: 'Kept up to date.', tip: 'Make a free business page and put your hours, phone and address in the About section.' }
   ];
+  var NS_FA = {
+    gbp: ['کسب‌وکار شما در Google Maps هست', 'پروفایل کسب‌وکار در Google؛ مهم‌ترین لیست برای هوش مصنوعی و جستجوی Google.', 'آن را رایگان در <a href="https://business.google.com" target="_blank" rel="noopener">business.google.com</a> بسازید یا ادعا کنید.'],
+    gbpinfo: ['ساعت کار، تلفن و آدرس در Google درست است', 'ساعت کار روزهای رخصتی هم.', 'ساعت غلط مشتری را به دکان بسته می‌فرستد. آن را در پروفایل Google خود تازه کنید.'],
+    gbpmore: ['Google عکس‌ها و منو / اجناس / خدمات شما را نشان می‌دهد', 'اگر می‌شود، با قیمت.', 'عکس‌ها و منو یا خدمات را در پروفایل Google → Edit profile اضافه کنید.'],
+    yelp: ['کسب‌وکار شما در Yelp هست', 'Apple Maps و بسیاری از ابزارهای هوش مصنوعی از لیست‌ها و نظرهای Yelp استفاده می‌کنند.', 'آن را رایگان در <a href="https://biz.yelp.com" target="_blank" rel="noopener">biz.yelp.com</a> ادعا کنید.'],
+    apple: ['کسب‌وکار شما در Apple Maps هست', 'Siri و کاربران iPhone از آن استفاده می‌کنند.', 'آن را رایگان در <a href="https://businessconnect.apple.com" target="_blank" rel="noopener">businessconnect.apple.com</a> اضافه کنید.'],
+    fb: ['صفحهٔ Facebook یا Instagram با ساعت کار و تلفن دارید', 'و تازه نگه داشته می‌شود.', 'یک صفحهٔ رایگان کسب‌وکار بسازید و ساعت کار، تلفن و آدرس را در بخش About بنویسید.']
+  };
   var nsAns = {};
   function nsRender() {
     var list = $('nsList'); list.innerHTML = '';
     NS.forEach(function (it) {
       var row = el('div', 'ns-item');
-      var q = el('div', 'q'); q.appendChild(el('b', null, it.q)); q.appendChild(el('span', null, it.d));
-      var tip = el('div', 'ns-tip'); tip.innerHTML = it.tip; q.appendChild(tip);
+      var tx = lang === 'fa' ? NS_FA[it.id] : [it.q, it.d, it.tip];
+      var q = el('div', 'q'); q.appendChild(el('b', null, tx[0])); q.appendChild(el('span', null, tx[1]));
+      var tip = el('div', 'ns-tip'); tip.innerHTML = tx[2]; q.appendChild(tip);
       if (nsAns[it.id] === false) tip.style.display = 'block';
       var yn = el('div', 'yn');
-      [['Yes', true], ['No', false]].forEach(function (p) {
+      [[T('yesb'), true], [T('nob'), false]].forEach(function (p) {
         var b = el('button', nsAns[it.id] === p[1] ? (p[1] ? 'on-yes' : 'on-no') : '', p[0]); b.type = 'button';
         b.addEventListener('click', function () { nsAns[it.id] = p[1]; nsRender(); });
         yn.appendChild(b);
@@ -308,7 +400,7 @@
     });
     var answered = Object.keys(nsAns).length, yes = NS.filter(function (it) { return nsAns[it.id] === true; }).length;
     $('nsSummary').textContent = answered < NS.length ? '' :
-      yes + ' of ' + NS.length + ' done. ' + (yes === NS.length ? 'Good listings — a website is the next step to be recommended more.' : 'Fix the red items above — each one takes about 10 minutes and is free.');
+      T('nsdone')(yes, NS.length);
   }
   $('nositeBtn').addEventListener('click', function () {
     $('result').style.display = 'none'; $('err').textContent = '';
@@ -317,15 +409,15 @@
   });
   $('nsSend').addEventListener('click', function () {
     var c = $('nsContact').value.trim();
-    if (!c) { $('nsOk').textContent = 'Please add a phone number or email.'; return; }
+    if (!c) { $('nsOk').textContent = T('needc'); return; }
     var yes = NS.filter(function (it) { return nsAns[it.id] === true; }).map(function (it) { return it.id; });
     fetch('/api/feedback', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ kind: 'lead', site: 'NO WEBSITE', message: $('nsName').value + ' | city: ' + $('nsCity').value + ' | has: ' + (yes.join(', ') || 'none'), contact: c })
     }).then(function (r) {
       if (!r.ok) throw new Error();
-      $('nsOk').textContent = 'Thank you! Team Aina will contact you soon.'; $('nsContact').value = '';
-    }).catch(function () { $('nsOk').textContent = 'Sorry, that did not send. Please try again.'; });
+      $('nsOk').textContent = T('leadok'); $('nsContact').value = '';
+    }).catch(function () { $('nsOk').textContent = T('notsent'); });
   });
 
   document.querySelectorAll('.ex').forEach(function (b) {
@@ -335,6 +427,8 @@
       $('f').requestSubmit();
     });
   });
+
+  applyLang();
 
   var q = new URLSearchParams(location.search).get('url');
   if (q) { $('url').value = q; $('f').requestSubmit(); }
