@@ -40,7 +40,7 @@ const ADDRESS_PATTERNS = [
   new RegExp('\\b(?:\\d{1,6}\\s+)?[A-Z][A-Za-z.\'-]*(?:\\s[A-Z][A-Za-z.\'-]*){0,3}\\s' + US_STREET + '\\b\\.?(?:\\s*(?:#|Ste\\.?|Suite|Unit)\\s*\\w+)?,\\s*[A-Z][A-Za-z ]+,\\s*[A-Z]{2}\\b(?:\\s+\\d{5})?'),
   new RegExp('\\b\\d{1,6}\\s+(?:[A-Za-z0-9.\'-]+\\s){0,5}' + US_STREET + '\\b\\.?', 'i'),
   // German / Dutch / Scandinavian: "Hauptstraße 12", "Kalverstraat 5", "Drottninggatan 10", "Am Markt 3, 10115 Berlin"
-  /\b[A-ZÄÖÜÅ][\wäöüßåæø.-]*(?:straße|strasse|str\.|gasse|weg|platz|allee|ring|damm|ufer|straat|laan|plein|gracht|kade|gatan|vägen|gata|gade|vej|veien|gate)\s+\d{1,4}\s?[a-z]?\b(?:,?\s+\d{4,5}\s+[A-ZÄÖÜ][\wäöüß-]+)?/,
+  /\b[A-ZÄÖÜÅ][\wäöüßåæø.-]*(?:straße|strasse|str\.|gasse|weg|platz|allee|ring|damm|ufer|straat|laan|plein|gracht|kade|gatan|vägen|gata|gade|vej|veien|gate)\s+\d{1,3}\s?[a-z]?\b(?!\d)(?:,?\s+\d{4,5}\s+[A-ZÄÖÜ][\wäöüß-]+)?/,
   // French: "12 rue de la Paix", "5, avenue Victor Hugo"
   /\b\d{1,4}(?:\s?(?:bis|ter))?,?\s+(?:rue|avenue|av\.|boulevard|bd|place|chemin|allée|quai|impasse|route)\s+[^\n,]{2,40}/i,
   // Spanish / Italian / Portuguese: "Calle Mayor 5", "Via Roma 10", "Rua Augusta 20"
