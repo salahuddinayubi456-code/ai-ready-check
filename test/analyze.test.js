@@ -230,3 +230,11 @@ test('Canada and Australia: address, country, prices', () => {
   assert.match(au.checks.find(c => c.id === 'contact').detail, /NSW 2150/);
   assert.ok(buildFixes(au).find(f => f.id === 'jsonld').code.includes('"addressCountry": "AU"'));
 });
+
+test('a year is not a postcode; schema-only phone gets a clear message', () => {
+  const r = run(`<html><body><p>Fried chicken restaurant menu lunch dinner.</p><p>Copyright 2026 Mary Brown's Inc.</p><p>2027 Planning update</p><p>${pad}</p></body></html>`, 'https://chicken.example/');
+  assert.doesNotMatch(r.checks.find(c => c.id === 'contact').detail, /2026|2027/);
+  const ld = { '@context': 'https://schema.org', '@type': 'Restaurant', name: 'X', telephone: '+61 2 9876 5432' };
+  const r2 = run(`<html><head><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body><p>menu restaurant lunch dinner ${pad}</p></body></html>`, 'https://x.example/');
+  assert.match(r2.checks.find(c => c.id === 'contact').detail, /address is missing/);
+});

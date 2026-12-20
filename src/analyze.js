@@ -219,8 +219,8 @@ export function analyze(input) {
   const sTel = nodes.some(n => n.telephone);
   const anyText = signals.phone || signals.address;
   add('contact', 'contact', 8, (sAddr && sTel) ? 1 : (sAddr || sTel || anyText) ? 0.5 : 0,
-    sAddr && sTel ? 'contact_schema' : anyText ? 'contact_text' : (sAddr || sTel) ? 'contact_text' : 'contact_none',
-    { phone: signals.phone, address: signals.address });
+    sAddr && sTel ? 'contact_schema' : anyText ? 'contact_text' : (sAddr || sTel) ? 'contact_partial' : 'contact_none',
+    { phone: signals.phone, address: signals.address, has: sAddr ? 'address' : 'phone' });
 
   if (kind === 'service') {
     // Service businesses (solar, plumbing, repair…) usually quote instead of listing prices.

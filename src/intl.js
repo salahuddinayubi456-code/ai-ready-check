@@ -37,6 +37,7 @@ export function findPhone(html, text) {
 
 // ---------- address ----------
 const US_STREET = '(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Ct|Court|Pkwy|Parkway|Hwy|Highway|Pl|Place|Plaza)';
+let POSTCODE_CITY;
 const ADDRESS_PATTERNS = [
   // Canada: "123 Main St, Toronto, ON M5V 2T6" / Australia: "12 George St, Sydney NSW 2000"
   new RegExp('\\b\\d{1,6}[A-Za-z]?\\s+(?:[A-Za-z0-9.\'-]+\\s){0,5}' + US_STREET + '\\b\\.?(?:\\s*(?:#|Unit|Suite|Ste\\.?|Shop)\\s*\\w+)?,?\\s*[A-Z][A-Za-z .,\'-]*?,?\\s+(?:(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\\s+[A-Z]\\d[A-Z]\\s?\\d[A-Z]\\d|(?:NSW|VIC|QLD|WA|SA|TAS|ACT|NT)\\s+\\d{4})\\b'),
@@ -52,16 +53,20 @@ const ADDRESS_PATTERNS = [
   // UK postcode with the street before it: "10 Downing Street, London SW1A 2AA"
   /\b[^\n,]{3,50},\s*[A-Za-z ]{2,30}\s+[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/,
   // Postcode + city alone (EU): "10115 Berlin", "75001 Paris"
-  /\b\d{4,5}\s+[A-ZÄÖÜÉ][a-zäöüßéèàç-]{2,}(?:\s[A-ZÄÖÜÉ][a-zäöüßéèàç-]+)?\b/,
+  (POSTCODE_CITY = /\b\d{4,5}\s+[A-ZÄÖÜÉ][a-zäöüßéèàç-]{2,}(?:\s[A-ZÄÖÜÉ][a-zäöüßéèàç-]+)?\b/),
   // Dari / Persian: "سرک ...", "ناحیه ...", "کوچه ...", "چهارراهی ..."
   /(?:سرک|جاده|ناحیه|ناحیهٔ|کوچه|چهارراهی|چهارراه|خیابان|بلوار|مارکیت|مارکت|شهرک)\s+[^\n،,.]{2,50}/,
 ];
 export function findAddress(rawText) {
   // A copyright line ("© 2026 Roshan") looks like a postcode + city; drop it first.
+  // "2026 Mary Brown's", "2027 Planning": a year is not a postcode.
+  const YEAR_LIKE = /^(?:19|20)\d{2}\s/;
   const text = rawText.replace(/(?:©|\(c\)|copyright|all rights reserved)\s*(?:©\s*)?\d{4}(?:\s*[-–]\s*\d{4})?/gi, ' ');
   for (const re of ADDRESS_PATTERNS) {
-    const m = text.match(re);
-    if (m) return m[0].replace(/\s+/g, ' ').trim().slice(0, 90);
+    for (const m of text.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'))) {
+      if (re === POSTCODE_CITY && YEAR_LIKE.test(m[0])) continue;
+      return m[0].replace(/\s+/g, ' ').trim().slice(0, 90);
+    }
   }
   return '';
 }
