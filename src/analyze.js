@@ -264,7 +264,7 @@ export function analyze(input) {
   const yr = text.match(/(?:©|copyright)\s*(?:©\s*)?(20\d\d)(?!\s*[-–]\s*20)/i);
   if (yr && +yr[1] <= new Date().getUTCFullYear() - 3) warnings.push(WR.copyright({ year: yr[1] }));
 
-  const country = detectCountry({ url, lang: meta.lang, phone: signals.phone });
+  const country = detectCountry({ url, lang: meta.lang, phone: signals.phone, address: signals.address });
   const res = finish(url, checks, { kind, meta, signals, schema: { nodes }, biz: bizNode || null, country });
   res.warnings = warnings;
   res.country = country;

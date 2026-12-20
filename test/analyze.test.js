@@ -218,3 +218,15 @@ test('US sites unchanged: US phone format, $ prices, US country', () => {
   assert.match(r.checks.find(c => c.id === 'contact').detail, /\(510\) 555-0142/);
   assert.match(r.checks.find(c => c.id === 'prices').detail, /\$18\.99/);
 });
+
+test('Canada and Australia: address, country, prices', () => {
+  const ca = run(`<html><body><p>Afghan restaurant menu, lunch, dinner, takeout.</p><p>123 Dundas St W, Toronto, ON M5T 1G4</p><p>(416) 555-0199</p><p>Kabuli Palaw CA$18.99</p><p>${pad}</p></body></html>`, 'https://kabultoronto.com/');
+  assert.equal(ca.country, 'CA');
+  assert.match(ca.checks.find(c => c.id === 'contact').detail, /ON M5T 1G4/);
+  assert.match(ca.checks.find(c => c.id === 'prices').detail, /CA\$18\.99/);
+  const au = run(`<html><body><p>Afghan restaurant menu, lunch, dinner, takeaway.</p><p>45 Station St, Parramatta NSW 2150</p><p>Phone (02) 9876 5432</p><p>Mantu A$16</p><p>${pad}</p></body></html>`, 'https://kabulsydney.com/');
+  assert.equal(au.country, 'AU');
+  assert.match(au.checks.find(c => c.id === 'contact').detail, /\(02\) 9876 5432/);
+  assert.match(au.checks.find(c => c.id === 'contact').detail, /NSW 2150/);
+  assert.ok(buildFixes(au).find(f => f.id === 'jsonld').code.includes('"addressCountry": "AU"'));
+});

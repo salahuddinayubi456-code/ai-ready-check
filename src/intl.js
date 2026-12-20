@@ -28,6 +28,8 @@ export function findPhone(html, text) {
   if (intl) return intl.trim();
   const us = (text.match(US_PHONE) || [''])[0];
   if (us) return us.trim();
+  const au = text.match(/\(0[2378]\)\s?\d{4}\s?\d{4}|\b04\d{2}\s?\d{3}\s?\d{3}\b/);
+  if (au) return au[0].trim();
   const nat = text.match(NATIONAL_PHONE);
   if (nat && digitsOf(nat[1]).length >= 8) return nat[1].trim();
   return telNum ? formatUS(telNum) : '';
@@ -36,6 +38,8 @@ export function findPhone(html, text) {
 // ---------- address ----------
 const US_STREET = '(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Way|Ln|Lane|Ct|Court|Pkwy|Parkway|Hwy|Highway|Pl|Place|Plaza)';
 const ADDRESS_PATTERNS = [
+  // Canada: "123 Main St, Toronto, ON M5V 2T6" / Australia: "12 George St, Sydney NSW 2000"
+  new RegExp('\\b\\d{1,6}[A-Za-z]?\\s+(?:[A-Za-z0-9.\'-]+\\s){0,5}' + US_STREET + '\\b\\.?(?:\\s*(?:#|Unit|Suite|Ste\\.?|Shop)\\s*\\w+)?,?\\s*[A-Z][A-Za-z .,\'-]*?,?\\s+(?:(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\\s+[A-Z]\\d[A-Z]\\s?\\d[A-Z]\\d|(?:NSW|VIC|QLD|WA|SA|TAS|ACT|NT)\\s+\\d{4})\\b'),
   // US: "Fremont Blvd #18, Fremont, CA" / "39200 Fremont Blvd, Fremont, CA 94538"
   new RegExp('\\b(?:\\d{1,6}\\s+)?[A-Z][A-Za-z.\'-]*(?:\\s[A-Z][A-Za-z.\'-]*){0,3}\\s' + US_STREET + '\\b\\.?(?:\\s*(?:#|Ste\\.?|Suite|Unit)\\s*\\w+)?,\\s*[A-Z][A-Za-z ]+,\\s*[A-Z]{2}\\b(?:\\s+\\d{5})?'),
   new RegExp('\\b\\d{1,6}\\s+(?:[A-Za-z0-9.\'-]+\\s){0,5}' + US_STREET + '\\b\\.?', 'i'),
@@ -102,7 +106,7 @@ export const KIND_WORDS = {
 // ---------- country ----------
 const TLD = { de: 'DE', at: 'AT', ch: 'CH', fr: 'FR', be: 'BE', nl: 'NL', lu: 'LU', it: 'IT', es: 'ES', pt: 'PT', se: 'SE', no: 'NO', dk: 'DK', fi: 'FI', ie: 'IE', uk: 'GB', pl: 'PL', cz: 'CZ', gr: 'GR', af: 'AF', ir: 'IR', ca: 'CA', au: 'AU', nz: 'NZ', pk: 'PK', in: 'IN', tr: 'TR', ae: 'AE' };
 const DIAL = { 49: 'DE', 43: 'AT', 41: 'CH', 33: 'FR', 32: 'BE', 31: 'NL', 352: 'LU', 39: 'IT', 34: 'ES', 351: 'PT', 46: 'SE', 47: 'NO', 45: 'DK', 358: 'FI', 353: 'IE', 44: 'GB', 48: 'PL', 420: 'CZ', 30: 'GR', 93: 'AF', 98: 'IR', 61: 'AU', 64: 'NZ', 92: 'PK', 91: 'IN', 90: 'TR', 971: 'AE' };
-export function detectCountry({ url, lang, phone }) {
+export function detectCountry({ url, lang, phone, address }) {
   const p = (phone || '').replace(/[\s().-]/g, '');
   const m = p.match(/^(?:\+|00)(\d{1,3})/);
   if (m) for (const len of [3, 2, 1]) { const code = DIAL[m[1].slice(0, len)]; if (code) return code; }
@@ -112,6 +116,9 @@ export function detectCountry({ url, lang, phone }) {
   if (TLD[tld]) return TLD[tld];
   const region = (lang || '').split(/[-_]/)[1];
   if (region && /^[A-Za-z]{2}$/.test(region)) return region.toUpperCase();
+  const ad = address || '';
+  if (/\b(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\s+[A-Z]\d[A-Z]\s?\d[A-Z]\d\b/.test(ad)) return 'CA';
+  if (/\b(?:NSW|VIC|QLD|WA|SA|TAS|ACT|NT)\s+\d{4}\b/.test(ad)) return 'AU';
   if (/^\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$/.test((phone || '').trim())) return 'US';
   return '';
 }
