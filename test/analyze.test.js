@@ -57,15 +57,15 @@ test('unreachable site: no score, clear message', () => {
 
 test('chain restaurant with only image/website schema: no repeats, no Afghan defaults', () => {
   const img = '{"@type":"ImageObject","url":"x.jpg"}';
-  const html = `<html><head><title>Chipotle Mexican Grill</title>
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Chipotle"},${Array(9).fill(img).join(',')}]}</script>
+  const html = `<html><head><title>Sample Mexican Grill</title>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Sample Grill"},${Array(9).fill(img).join(',')}]}</script>
     </head><body>${'<span itemtype="https://schema.org/ImageObject"></span>'.repeat(9)}<p>Order burritos and bowls online. View our menu. ${'word '.repeat(120)}</p></body></html>`;
-  const r = analyze({ url: 'https://www.chipotle.com/', status: 200, html, robots: null, llms: null, sitemap: true });
+  const r = analyze({ url: 'https://samplegrill.example/', status: 200, html, robots: null, llms: null, sitemap: true });
   const detail = r.checks.find(c => c.id === 'schema_business').detail;
   assert.equal((detail.match(/ImageObject/g) || []).length, 1, detail);
   const code = buildFixes(r).map(f => f.code).join('\n');
   assert.ok(!/Afghan|Kabuli|Fremont|94538/.test(code), 'invented data leaked');
-  assert.ok(code.includes('Chipotle'));
+  assert.ok(code.includes('Sample'));
 });
 
 test('robots: blocking GPTBot is detected, others allowed', () => {
@@ -120,18 +120,18 @@ test('locksmith with street-only address: service, address + formatted phone fou
 });
 
 test('llms.txt is prefilled from the site\'s own schema (hours, address, menu)', () => {
-  const ld = { '@context': 'https://schema.org', '@type': 'Restaurant', name: 'Ariana', telephone: '+1-510-771-9579',
+  const ld = { '@context': 'https://schema.org', '@type': 'Restaurant', name: 'Sample Cafe', telephone: '+1-555-010-0199',
     address: { '@type': 'PostalAddress', streetAddress: '39941 Balentine Dr', addressLocality: 'Newark', addressRegion: 'CA', postalCode: '94560' },
     openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'], opens: '11:00', closes: '22:00' }],
-    hasMenu: { '@type': 'Menu', url: 'https://ariana.example/menu', hasMenuSection: [{ '@type': 'MenuSection', hasMenuItem: [{ '@type': 'MenuItem', name: 'Bolani', offers: { '@type': 'Offer', price: '15.99' } }] }] },
-    potentialAction: { '@type': 'OrderAction', target: { '@type': 'EntryPoint', urlTemplate: 'https://order.example/ariana' } } };
-  const html = `<html><head><title>Ariana</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body><p>menu kabob restaurant lunch dinner ${'word '.repeat(120)}</p></body></html>`;
-  const r = analyze({ url: 'https://ariana.example/', status: 200, html, robots: null, llms: null, sitemap: true });
+    hasMenu: { '@type': 'Menu', url: 'https://samplecafe.example/menu', hasMenuSection: [{ '@type': 'MenuSection', hasMenuItem: [{ '@type': 'MenuItem', name: 'Bolani', offers: { '@type': 'Offer', price: '15.99' } }] }] },
+    potentialAction: { '@type': 'OrderAction', target: { '@type': 'EntryPoint', urlTemplate: 'https://order.example/samplecafe' } } };
+  const html = `<html><head><title>Sample Cafe</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body><p>menu kabob restaurant lunch dinner ${'word '.repeat(120)}</p></body></html>`;
+  const r = analyze({ url: 'https://samplecafe.example/', status: 200, html, robots: null, llms: null, sitemap: true });
   const llms = buildFixes(r).find(f => f.id === 'llms').code;
   assert.ok(llms.includes('Daily 11:00–22:00'), llms);
   assert.ok(llms.includes('39941 Balentine Dr, Newark, CA 94560'));
-  assert.ok(llms.includes('https://ariana.example/menu'));
-  assert.ok(llms.includes('https://order.example/ariana'));
+  assert.ok(llms.includes('https://samplecafe.example/menu'));
+  assert.ok(llms.includes('https://order.example/samplecafe'));
 });
 
 test('"$$" and rating-only Product do not count as prices; multi-location; og:image needed', () => {
