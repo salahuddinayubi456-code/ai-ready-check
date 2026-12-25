@@ -1,0 +1,78 @@
+{
+  "brand": "AI-Ready Check Assistant",
+  "networks": [
+    {
+      "name": "ai_ready_check",
+      "front_man": "ai_ready_assistant",
+      "hocon": "./ai_ready_check.network.json",
+      "description": "Checks whether AI shopping agents can read a business website, explains the score in English or Dari, and gives the copy-paste fixes.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Can AI agents read example.com? It's a restaurant.",
+        "Why did my site lose points, and which fix should I do first?",
+        "Give me the code for the schema.org fix.",
+        "آیا ربات‌های هوش مصنوعی سایت example.com را خوانده می‌توانند؟",
+        "Can you edit my website and publish the fixes for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only. Other agent sites may call this network and its shared check."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "ai_ready_check",
+    "front_man": "ai_ready_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#0f5b4a"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "ai_ready_check",
+        "front_man": "ai_ready_assistant",
+        "aliases": [
+          "ai_ready_check",
+          "ai_ready_assistant"
+        ],
+        "url": "ai_ready_check"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_page_state",
+      "check_website",
+      "get_fix_code"
+    ]
+  }
+}

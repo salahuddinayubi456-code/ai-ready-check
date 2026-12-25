@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap">
+<title>AI-Ready Check — can AI shopping agents read your website?</title>
+<meta name="description" content="Free check for shops and restaurants: can ChatGPT, Claude, Perplexity and Google's AI read your prices, hours and products? Get a score and copy-paste fixes.">
+<meta property="og:title" content="AI-Ready Check">
+<meta property="og:description" content="Can AI shopping agents read your website? Free score + copy-paste fixes.">
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"AI-Ready Check","applicationCategory":"BusinessApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Checks whether AI shopping agents can read a small business website and gives copy-paste fixes."}
+</script>
+<style>
+  :root {
+    --bg: #f7f5f0; --card: #ffffff; --ink: #1d2320; --muted: #5f6b66; --line: #e4e0d6;
+    --pass: #1f7a4d; --warn: #b7791f; --fail: #b83a2e; --accent: #0f5b4a; --code: #14201c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.02em; }
+  .lede { color: var(--muted); font-size: 18px; margin: 0 0 28px; max-width: 640px; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  input[type=text] { flex: 1 1 280px; font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+  select { font: inherit; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  button { font: inherit; font-weight: 600; padding: 12px 20px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .hint { color: var(--muted); font-size: 14px; margin: 10px 4px 0; }
+  .err { color: var(--fail); margin-top: 16px; }
+  #result { margin-top: 32px; display: none; }
+  .summary { display: flex; gap: 24px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .ring { --p: 0; --c: var(--fail); width: 120px; height: 120px; border-radius: 50%; flex: none;
+    background: conic-gradient(var(--c) calc(var(--p) * 1%), #ece8de 0); display: grid; place-items: center; }
+  .ring span { width: 94px; height: 94px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 34px; font-weight: 700; }
+  .grade { font-size: 22px; font-weight: 700; margin: 0; }
+  .site { color: var(--muted); word-break: break-all; margin: 4px 0 0; font-size: 14px; }
+  h2 { font-size: 20px; margin: 34px 0 12px; }
+  .check { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 700; }
+  .pass .dot { background: var(--pass); } .warn .dot { background: var(--warn); } .fail .dot { background: var(--fail); }
+  .check b { display: block; }
+  .check .d { color: var(--muted); font-size: 14px; }
+  .check details { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .pts { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .fix { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .fix h3 { margin: 0 0 4px; font-size: 17px; }
+  .fix p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  pre { background: var(--code); color: #d8efe6; padding: 14px; border-radius: 10px; overflow: auto; font-size: 13px; margin: 0; max-height: 380px; }
+  .copy { float: right; padding: 6px 12px; font-size: 13px; background: #e7f1ed; color: var(--accent); }
+  .fb { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .fb textarea, .fb input { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+  .fb .row { display: flex; gap: 8px; }
+  .fb .row button { background: #e7f1ed; color: var(--accent); }
+  .fb .row button.on { background: var(--accent); color: #fff; }
+  .rm { background: #f6c94c; color: #1d2320; border-radius: 3px; padding: 0 2px; font-weight: 700; }
+  .warnbox { background: #fff7e0; border: 1px solid #f0d58a; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; font-size: 15px; }
+  .cta { background: var(--accent); color: #fff; border-radius: 14px; padding: 22px; margin-top: 28px; }
+  .cta h2 { margin: 0 0 6px; color: #fff; }
+  .cta p { margin: 0 0 14px; color: #d6ebe4; }
+  .cta input { width: 100%; font: inherit; padding: 11px; border: 0; border-radius: 10px; margin-bottom: 8px; }
+  .cta .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cta button, .cta a.btn { background: #fff; color: var(--accent); text-decoration: none; display: inline-block; font-weight: 600; padding: 12px 18px; border-radius: 10px; }
+  .examples { margin: 10px 4px 0; font-size: 14px; color: var(--muted); }
+  .examples button { background: #e7f1ed; color: var(--accent); padding: 6px 12px; font-size: 14px; margin: 4px 4px 0 0; }
+  .nosite-link { display: inline-block; margin: 6px 4px 0; color: var(--accent); font-weight: 600; background: none; padding: 0; text-decoration: underline; }
+  #nosite { display: none; margin-top: 28px; }
+  .ns-item { display: flex; gap: 12px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; }
+  .ns-item .q { flex: 1; }
+  .ns-item .q b { display: block; }
+  .ns-item .q span { color: var(--muted); font-size: 14px; }
+  .ns-item .yn { display: flex; gap: 6px; flex: none; }
+  .ns-item .yn button { padding: 8px 12px; font-size: 14px; background: #eee9dd; color: var(--ink); }
+  .ns-item .yn button.on-yes { background: var(--pass); color: #fff; }
+  .ns-item .yn button.on-no { background: var(--fail); color: #fff; }
+  .ns-tip { display: none; margin-top: 6px; font-size: 14px; color: var(--fail); }
+  .ns-tip a { color: var(--accent); }
+  #nsSummary { font-size: 18px; font-weight: 700; margin: 16px 0 0; }
+  .langbar { display: flex; justify-content: flex-end; margin: -20px 0 16px; }
+  .langbar button { background: #e7f1ed; color: var(--accent); padding: 6px 14px; font-size: 14px; }
+  [dir=rtl] body, [dir=rtl] input, [dir=rtl] select, [dir=rtl] textarea, [dir=rtl] button { font-family: Vazirmatn, Tahoma, system-ui, sans-serif; }
+  [dir=rtl] .copy { float: left; }
+  [dir=rtl] .examples button { margin: 4px 0 0 4px; }
+  [dir=rtl] .langbar { justify-content: flex-start; }
+  pre, code, .site { direction: ltr; text-align: left; unicode-bidi: plaintext; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 560px) { .summary { flex-direction: column; text-align: center; } }
+</style>
+<link rel="stylesheet" href="assistant.css">
+<script type="module" src="app.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<main>
+  <div class="langbar"><button type="button" id="langBtn" lang="fa">دری</button></div>
+  <h1 data-i18n="h1">Can AI shopping agents read your website?</h1>
+  <p class="lede" data-i18n="lede">People now ask ChatGPT, Claude and Perplexity "where can I buy…" or "which restaurant is open now?" Enter your shop, restaurant or service business website to see what those agents can find — and get the code to fix what they can't.</p>
+
+  <form id="f">
+    <input type="text" id="url" placeholder="Type your website address" data-i18n-ph="ph_url" autocomplete="url" required aria-label="Website address">
+    <select id="kind" aria-label="Business type">
+      <option value="auto" data-i18n="k_auto">Detect type</option>
+      <option value="restaurant" data-i18n="k_rest">Restaurant</option>
+      <option value="store" data-i18n="k_store">Shop / store</option>
+      <option value="service" data-i18n="k_svc">Service (solar, repair…)</option>
+    </select>
+    <button id="go" data-i18n="go">Check my site</button>
+  </form>
+  <p class="hint" data-i18n="hint">Free. Checks prices, hours, products, schema.org data, llms.txt and AI-bot access. Works for sites in the US, Canada, Europe, Australia and Afghanistan (English, European languages and Dari). Takes about 10 seconds.</p>
+  <div class="examples"><span data-i18n="ex_intro">No account, no sign-up.</span></div>
+  <button type="button" class="nosite-link" id="nositeBtn" data-i18n="nosite">No website? Check your business here →</button>
+  <div class="err" id="err" role="alert"></div>
+
+  <section id="result" aria-live="polite">
+    <div class="summary">
+      <div class="ring" id="ring"><span id="score">0</span></div>
+      <div>
+        <p class="grade" id="grade"></p>
+        <p class="site" id="site"></p>
+        <p class="hint" id="summaryText" style="margin:8px 0 0"></p>
+      </div>
+    </div>
+
+    <div id="warns"></div>
+    <h2 data-i18n="see">What AI agents see</h2>
+    <div id="checks"></div>
+
+    <h2 id="fixesTitle" data-i18n="fixes">Copy-paste fixes</h2>
+    <div class="warnbox" id="rmWarn" data-i18n="rmwarn">⚠️ Before pasting: replace every <span class="rm">REPLACE_ME</span> with your real information, or delete that line. Never publish code that still says REPLACE_ME.</div>
+    <div id="fixes"></div>
+
+    <div class="cta" id="cta">
+      <h2 data-i18n="cta_h">Want us to fix this for you?</h2>
+      <p data-i18n="cta_p">Team Aina (تیم آینه) can add all of this to your website for you — in English or Dari.</p>
+      <a class="btn" id="ctaLink" href="#" target="_blank" rel="noopener" style="display:none" data-i18n="cta_msg">Message Team Aina</a>
+      <div id="ctaForm" style="margin-top:12px">
+        <input id="leadName" placeholder="Your name and business" data-i18n-ph="ph_name">
+        <input id="leadContact" placeholder="Phone or email" data-i18n-ph="ph_contact">
+        <div class="btns"><button type="button" id="leadSend" data-i18n="contactme">Contact me</button></div>
+        <p id="leadOk" style="margin:10px 0 0"></p>
+      </div>
+    </div>
+
+    <h2 data-i18n="useful">Was this useful?</h2>
+    <div class="fb">
+      <div class="row">
+        <button type="button" data-h="true" data-i18n="yes">👍 Yes</button>
+        <button type="button" data-h="false" data-i18n="no">👎 Not really</button>
+      </div>
+      <textarea id="fbMsg" rows="3" placeholder="What was confusing, or what should it check next?" data-i18n-ph="ph_fb"></textarea>
+      <input id="fbContact" placeholder="Email or phone (optional — if you'd like help applying the fixes)" data-i18n-ph="ph_fbc">
+      <button type="button" id="fbSend" data-i18n="sendfb">Send feedback</button>
+      <span class="hint" id="fbOk"></span>
+    </div>
+  </section>
+
+  <section id="nosite" aria-live="polite">
+    <h2 style="margin-top:0" data-i18n="ns_h">No website? Here is where AI agents look instead</h2>
+    <p class="hint" style="margin:0 0 14px" data-i18n="ns_p">Without a website, ChatGPT, Claude and Google's AI only know what these listings say about you. Answer Yes or No for each.</p>
+    <div id="nsList"></div>
+    <p id="nsSummary"></p>
+
+    <div class="cta">
+      <h2 data-i18n="ns_cta_h">Get a simple website that AI can read</h2>
+      <p data-i18n="ns_cta_p">Without a website, most AI agents will not recommend your business. Team Aina (تیم آینه) builds a simple website with your hours, prices and contact info — set up so AI agents can read it. English or Dari.</p>
+      <input id="nsName" placeholder="Your name and business" data-i18n-ph="ph_name">
+      <input id="nsCity" placeholder="City" data-i18n-ph="ph_city">
+      <input id="nsContact" placeholder="Phone or email" data-i18n-ph="ph_contact">
+      <div class="btns"><button type="button" id="nsSend" data-i18n="contactme">Contact me</button></div>
+      <p id="nsOk" style="margin:10px 0 0"></p>
+    </div>
+  </section>
+
+
+  <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+    <h2 id="assistant-heading">Ask the AI-Ready assistant</h2>
+    <p>Ask in English or Dari. The assistant can run a check for any business website, explain the score and give you the fix code from the report on this page.</p>
+    <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below.</p>
+    <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+    <div id="agent-app">
+      <div data-ns-slot="header"></div>
+      <div class="assistant-panels">
+        <div data-ns-slot="chat"></div>
+        <div data-ns-slot="agents"></div>
+      </div>
+      <div data-ns-slot="settings"></div>
+    </div>
+  </section>
+
+  <footer>AI-Ready Check · built for Merry Shipmas 2026 · <a href="https://ai-ready-check.salahuddinayubi456.workers.dev/llms.txt">llms.txt</a> · <a href="https://ai-ready-check.salahuddinayubi456.workers.dev/">classic version</a></footer>
+</main>
+
+</body>
+</html>
