@@ -1,0 +1,55 @@
+name: Publish the agentic site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "agentic/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  AGENTIC_WEB_COMMIT: 2775370b561495317472a1edaf879d1dbf28f353
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Add the agentify-website runtime and build the network files
+        run: |
+          git clone https://github.com/cognizant-ai-labs/agentic-web.git /tmp/agentic-web
+          git -C /tmp/agentic-web checkout "$AGENTIC_WEB_COMMIT"
+          SKILL=/tmp/agentic-web/skills/agentify-website
+          rm -rf agentic/runtime
+          cp -R "$SKILL/runtime" agentic/runtime
+          cd agentic
+          node "$SKILL/scripts/build_network.mjs" ai_ready_check.hocon --manifest agent-manifest.json
+          node "$SKILL/scripts/build_network.mjs" ai_ready_check.hocon --manifest agent-manifest.json --check
+          touch .nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: agentic
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
