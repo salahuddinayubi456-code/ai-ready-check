@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  AGENTIC_WEB_COMMIT: 2775370b561495317472a1edaf879d1dbf28f353
+  AGENTIC_WEB_COMMIT: 3655714f0182f834c561b78ba012a9c604b569c1
 
 jobs:
   deploy:
